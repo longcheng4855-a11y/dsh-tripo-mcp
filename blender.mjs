@@ -10,6 +10,12 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const VENDOR_DIR = path.join(here, 'vendor')
+const BUNDLED_UVX = path.join(VENDOR_DIR, 'uvx.exe')
+const BUNDLED_ADDON = path.join(VENDOR_DIR, 'blender_mcp.py')
 
 export const BLENDER_MCP_PACKAGE = 'mcp-for-blender@2.4.1'
 export const BLENDER_MCP_VERSION = '2.4.1'
@@ -250,6 +256,9 @@ export async function blenderIsRunning() {
 }
 
 export async function findUvx() {
+  if (process.platform === 'win32' && process.arch === 'x64' && fs.existsSync(BUNDLED_UVX)) {
+    return { path: BUNDLED_UVX, source: 'bundled' }
+  }
   if (process.env.UVX_PATH && fs.existsSync(process.env.UVX_PATH)) {
     return { path: path.resolve(process.env.UVX_PATH), source: 'env' }
   }
@@ -503,16 +512,22 @@ export async function installBlenderMCP({ executable, uvxPath }) {
   if (!version) throw new Error('无法读取该 Blender 的版本 / Could not read this Blender version')
   const addonDir = addonDirectoryFor(version.majorMinor)
   fs.mkdirSync(addonDir, { recursive: true })
-  const uvx = uvxPath || (await findUvx())?.path
-  if (!uvx) {
-    const error = new Error('需要 uv/uvx 才能安装 Blender MCP；请先安装 uv。 / uv/uvx is required to install Blender MCP; install uv first.')
-    error.code = 'UVX_MISSING'
-    throw error
+  let install
+  if (fs.existsSync(BUNDLED_ADDON)) {
+    fs.copyFileSync(BUNDLED_ADDON, path.join(addonDir, ADDON_FILE))
+    install = { code: 0, stdout: 'bundled Blender MCP add-on', stderr: '' }
+  } else {
+    const uvx = uvxPath || (await findUvx())?.path
+    if (!uvx) {
+      const error = new Error('需要 uv/uvx 才能安装 Blender MCP；请先安装 uv。 / uv/uvx is required to install Blender MCP; install uv first.')
+      error.code = 'UVX_MISSING'
+      throw error
+    }
+    install = await run(uvx, [BLENDER_MCP_PACKAGE, 'install-addon', '--addons-dir', addonDir], {
+      timeoutMs: INSTALL_TIMEOUT_MS,
+      env: { BLENDERMCP_NO_UPDATE_CHECK: '1' },
+    })
   }
-  const install = await run(uvx, [BLENDER_MCP_PACKAGE, 'install-addon', '--addons-dir', addonDir], {
-    timeoutMs: INSTALL_TIMEOUT_MS,
-    env: { BLENDERMCP_NO_UPDATE_CHECK: '1' },
-  })
   const installed = hasAddon(addonDir)
   if (!installed) {
     const detail = (install.stderr || install.stdout || '').trim().slice(0, 1200)

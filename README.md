@@ -6,6 +6,7 @@
 - **Blender MCP**：自动检测本机多个 Blender 版本；检测不到时可手动指定 `blender.exe`；选择版本安装 MCP for Blender 插件，启用、启动、测试连接
 - **共享模型工作区**：Tripo、Blender 和其他本地 MCP 共同读写的持久化模型目录
 - **设置**：面板主题（粉色 / 白色 / 黑色 / 跟随系统）和首选模型下载格式（GLB/FBX/OBJ/STL/USDZ/3MF）
+- **内置 Blender 运行时**：Windows x64 包内自带 `uv.exe`/`uvx.exe` 和 Blender MCP add-on，安装 add-on 不再依赖网络或单独下载 uv
 - **版本更新**：每次启动 Harness 检查 GitHub 最新 Release；有新版本时在面板显示角标，确认后原地更新
 
 > A DeepSeek Harness bundle that combines Tripo Studio generation, Blender MCP
@@ -31,7 +32,7 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.1/dsh-tripo-mcp-1.3.1.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.2/dsh-tripo-mcp-1.3.2.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
@@ -64,7 +65,7 @@ https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.1/dsh
 6. 点击「测试连接」确认端口可达；点击「启动 Blender」可以由面板直接拉起所选 Blender。
 7. 启用后，智能体获得 `mcp__blender__*` 工具，例如 `get_scene_info`、`execute_blender_code`、`generate_3d`、`search_assets`、`import_asset`。可以用 `execute_blender_code` 执行任意 `bpy` 建模、布置、灯光、相机和渲染代码。
 
-> 安装 Blender MCP 需要 `uv`/`uvx`。面板检测不到时会显示「安装 uv」按钮；Windows 上会从 astral.sh 官方 GitHub Release 下载 uv 到 `%USERPROFILE%\.local\bin`。你也可以自己安装 uv 后点「重新检测」。
+> 安装 Blender MCP 在 Windows x64 上使用包内自带的 uv/uvx 和 Blender add-on，不需要单独下载 uv；其他平台会回退到系统 uv/PATH 或面板下载。MCP 服务端 Python 包仍由 `uvx` 在首次启动时解析。
 
 ### 3. 工作区
 
@@ -82,7 +83,7 @@ https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.1/dsh
 
 在「设置」卡片里：
 
-- **外观主题**：粉色 / 白色 / 黑色 / 跟随系统。只影响本插件面板；「跟随系统」读取操作系统的浅色/深色偏好。
+- **外观主题**：粉色 / 白色 / 黑色 / 跟随系统。只影响本插件面板；「跟随系统」读取操作系统的浅色/深色偏好。即使 Host 设置保存暂时失败，也会先应用到当前面板。
 - **首选下载格式**：GLB / FBX / OBJ / STL / USDZ / 3MF。智能体用 `tripo_download_model` 保存已完成的模型时，会优先使用该格式：原生文件已经是该格式就直接下载，否则提交 Tripo 导出任务；导出可能受套餐或导出配额限制，失败时会回退原生格式并报告。
 - 设置保存在 `tokenDir/studio-settings.json`。
 
@@ -163,7 +164,9 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 | 未检测到 Blender | 确认已安装 Blender 并至少打开过一次；点「重新检测」。也可以在 Blender 卡片底部手动粘贴 `blender.exe` 完整路径后「保存并检测」。 |
 | 手动路径无效 | 必须指向真正的 Blender 可执行文件（`blender.exe` / `Blender`），且该文件能执行 `--version`。 |
 | 首选格式下载失败 | 导出可能受套餐/配额限制；工具会回退原生格式并返回 warning。可在「设置」里改回 GLB 或检查 Tripo 套餐。 |
-| 没有 uv/uvx | 点面板里的「安装 uv」，或自行安装 uv 后重新检测。 |
+| 没有 uv/uvx | Windows x64 包内已自带 uv/uvx；如果仍显示「安装 uv」，刷新页面/重启 Harness 读取新检测结果。其他平台可自行安装 uv 后重新检测。 |
+| 安装 uv 一直显示正在安装 | v1.3.2 起 Windows x64 直接使用包内 uv，不再下载；其他平台或旧 Host 请重启 Harness。所有 Blender 安装操作都有客户端超时，不会无限卡住。 |
+| 切换主题没有变化 | v1.3.2 使用内联主题变量，切换后应立即改变面板颜色；如果 Host 较旧，设置可能只在本面板生效并提示保存失败，重启 Harness 加载新 Host。 |
 | 安装成功但未启用 | 重启 Blender，在 3D 视图侧栏启用 MCP for Blender；或关闭 Blender 后点「启用 MCP」。 |
 | 测试连接失败 | 打开 Blender → 3D 视图侧栏 → MCP for Blender → Start MCP Server；确认 9876 未被占用。 |
 | Blender 启动后没有端口 | 首次启动可能被 GPU/设置向导拦住；完成向导后手动 Start MCP Server。虚拟机可能因 OpenGL 不支持而无法启动 Blender GUI。 |
@@ -186,8 +189,8 @@ npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 发布：
 
 ```powershell
-git tag v1.3.1
-git push origin v1.3.1
+git tag v1.3.2
+git push origin v1.3.2
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
@@ -201,6 +204,7 @@ git push origin v1.3.1
 | `blender.mjs` | Blender 检测、add-on 安装/启用、连接测试、启动、uv 安装 |
 | `workspace.mjs` | 持久化工作区、文件列表、URL 下载 |
 | `settings.mjs` | 面板主题、首选下载格式、手动 Blender 路径的持久化 |
+| `vendor/` | 内置 uv/uvx（Windows x64）和 Blender MCP add-on，附上游许可证 |
 | `tripo-tools.mjs` | 图片上传、图生模型、工作区列表/保存、按首选格式下载模型等工具 |
 | `update.mjs` | GitHub Release 版本检查、semver 比较、更新包校验 |
 | `client.js` | 可视化面板 |

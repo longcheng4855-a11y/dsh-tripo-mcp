@@ -158,6 +158,7 @@ window.__ModuleLoader__.load({
         settingsFormat: "首选下载格式",
         settingsFormatHint: "保存 Tripo 模型时优先使用该格式；需要转换时会提交导出任务，可能受套餐或导出配额限制。",
         settingsSaved: "设置已保存。",
+        settingsLocalOnly: "已应用到当前面板，但保存设置失败；重启 Harness 后可能需要重新设置。",
         settingsSaveFailed: "保存设置失败",
         blenderManual: "手动指定 blender.exe",
         blenderManualPlaceholder: "C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe",
@@ -217,6 +218,7 @@ window.__ModuleLoader__.load({
         actionLogout: "退出登录",
         actionProbe: "检测工具",
         actionSave: "保存代理",
+        actionTimeout: "操作超时，请重试；如果一直卡住，重启 Harness。",
         updateCheck: "检查更新",
         updateChecking: "检查中…",
         updateAvailable: "有新版本",
@@ -440,6 +442,7 @@ window.__ModuleLoader__.load({
         settingsFormat: "Preferred download format",
         settingsFormatHint: "When saving a Tripo model, use this format first. Converting may submit an export task and may be limited by plan or export quota.",
         settingsSaved: "Settings saved.",
+        settingsLocalOnly: "Applied to this panel, but saving failed; you may need to set it again after restarting Harness.",
         settingsSaveFailed: "Could not save settings",
         blenderManual: "Specify blender.exe manually",
         blenderManualPlaceholder: "C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe",
@@ -499,6 +502,7 @@ window.__ModuleLoader__.load({
         actionLogout: "Sign out",
         actionProbe: "Probe tools",
         actionSave: "Save proxy",
+        actionTimeout: "The operation timed out; retry, or restart Harness if it stays stuck.",
         updateCheck: "Check for updates",
         updateChecking: "Checking…",
         updateAvailable: "Update available",
@@ -731,6 +735,20 @@ window.__ModuleLoader__.load({
         method: "POST",
         headers: body === undefined ? undefined : { "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    }
+
+    function withClientTimeout(promise, timeoutMs, message) {
+      var timer;
+      return Promise.race([
+        promise,
+        new Promise(function (_, reject) {
+          timer = setTimeout(function () {
+            reject(new Error(message));
+          }, timeoutMs);
+        }),
+      ]).finally(function () {
+        clearTimeout(timer);
       });
     }
 
@@ -978,6 +996,71 @@ window.__ModuleLoader__.load({
       return t.themeSystem;
     }
 
+    var THEME_PALETTES = {
+      pink: {
+        "--dsw-alias-bg-base": "#fff5f8",
+        "--dsw-alias-bg-layer-1": "#fffafd",
+        "--dsw-alias-bg-layer-2": "#ffeaf2",
+        "--dsw-alias-bg-overlay": "#fffafd",
+        "--dsw-alias-border-l1": "#f0c7d7",
+        "--dsw-alias-border-l2": "#dda6bd",
+        "--dsw-alias-brand-primary": "#b31557",
+        "--dsw-alias-label-primary": "#38121f",
+        "--dsw-alias-label-secondary": "#7d4558",
+        "--dsw-alias-label-tertiary": "#9a6878",
+        "--dsw-alias-state-success-primary": "#1f7a4d",
+        "--dsw-alias-state-error-primary": "#b3122e",
+        "--dsw-alias-state-warn-primary": "#9a6300",
+        "--dsw-alias-state-idle-primary": "#7d4558",
+        "--dsw-alias-button-primary-fill": "#b31557",
+        "--dsw-alias-button-primary-hover": "#97104a",
+        "--dsw-alias-label-primary-foreground": "#ffffff",
+      },
+      white: {
+        "--dsw-alias-bg-base": "#ffffff",
+        "--dsw-alias-bg-layer-1": "#ffffff",
+        "--dsw-alias-bg-layer-2": "#f3f5f8",
+        "--dsw-alias-bg-overlay": "#ffffff",
+        "--dsw-alias-border-l1": "#e2e5ea",
+        "--dsw-alias-border-l2": "#cbd1da",
+        "--dsw-alias-brand-primary": "#111318",
+        "--dsw-alias-label-primary": "#111318",
+        "--dsw-alias-label-secondary": "#59606b",
+        "--dsw-alias-label-tertiary": "#7b838f",
+        "--dsw-alias-state-success-primary": "#1f7a4d",
+        "--dsw-alias-state-error-primary": "#b3122e",
+        "--dsw-alias-state-warn-primary": "#946200",
+        "--dsw-alias-state-idle-primary": "#7b838f",
+        "--dsw-alias-button-primary-fill": "#111318",
+        "--dsw-alias-button-primary-hover": "#2b3038",
+        "--dsw-alias-label-primary-foreground": "#ffffff",
+      },
+      black: {
+        "--dsw-alias-bg-base": "#08090c",
+        "--dsw-alias-bg-layer-1": "#101218",
+        "--dsw-alias-bg-layer-2": "#171a21",
+        "--dsw-alias-bg-overlay": "#12151b",
+        "--dsw-alias-border-l1": "#292e38",
+        "--dsw-alias-border-l2": "#3b4250",
+        "--dsw-alias-brand-primary": "#f5f6f8",
+        "--dsw-alias-label-primary": "#f5f6f8",
+        "--dsw-alias-label-secondary": "#a6adb9",
+        "--dsw-alias-label-tertiary": "#7e8694",
+        "--dsw-alias-state-success-primary": "#5dd39e",
+        "--dsw-alias-state-error-primary": "#ff7474",
+        "--dsw-alias-state-warn-primary": "#ffbf5c",
+        "--dsw-alias-state-idle-primary": "#a6adb9",
+        "--dsw-alias-button-primary-fill": "#f5f6f8",
+        "--dsw-alias-button-primary-hover": "#dfe3e9",
+        "--dsw-alias-label-primary-foreground": "#08090c",
+      },
+    };
+
+    function themeStyle(value) {
+      var palette = THEME_PALETTES[value] || THEME_PALETTES.white;
+      return Object.assign({ colorScheme: value === "black" ? "dark" : "light" }, palette);
+    }
+
     function mcpLabel(t, state) {
       return (t.mcpStates && t.mcpStates[state]) || state || t.notAvailable;
     }
@@ -1223,6 +1306,7 @@ window.__ModuleLoader__.load({
       var effectiveTheme = themeSetting === "system" ? (systemDark ? "black" : "white") : themeSetting;
       var rootThemeClass = "tp-theme-" + effectiveTheme;
       var rootClass = "tp-root " + rootThemeClass;
+      var rootThemeStyle = themeStyle(effectiveTheme);
       var themeSummary =
         themeLabel(t, themeSetting) +
         (themeSetting === "system" ? " · " + (systemDark ? t.themeBlack : t.themeWhite) : "");
@@ -1968,7 +2052,9 @@ window.__ModuleLoader__.load({
         blenderBusyRef.current = true;
         setBlenderBusy(action);
         setNotice(null);
-        return postJson(path, body)
+        var requestTimeout =
+          options.timeoutMs || (action === "test" ? 30_000 : action === "launch" ? 90_000 : 300_000);
+        return withClientTimeout(postJson(path, body), requestTimeout, t.actionTimeout)
           .then(function (result) {
             var text = options.successText || t.actionDone;
             if (result && result.result && result.result.message) text += " " + result.result.message;
@@ -2199,23 +2285,14 @@ window.__ModuleLoader__.load({
           window.localStorage.setItem("dsh-3d-theme", value);
         } catch {}
         persistStudioSettings({ theme: value }).then(function (result) {
-          if (!result) {
-            var savedTheme = data && data.settings ? data.settings.theme : "system";
-            setThemeSetting(savedTheme || "system");
-            try {
-              window.localStorage.setItem("dsh-3d-theme", savedTheme || "system");
-            } catch {}
-          }
+          if (!result) setNotice({ kind: "warn", text: t.settingsLocalOnly });
         });
       }
 
       function changeFormat(value) {
         setPreferredFormat(value);
         persistStudioSettings({ preferredFormat: value }).then(function (result) {
-          if (!result) {
-            var savedFormat = data && data.settings ? data.settings.preferredFormat : "glb";
-            setPreferredFormat(savedFormat || "glb");
-          }
+          if (!result) setNotice({ kind: "warn", text: t.settingsLocalOnly });
         });
       }
 
@@ -2397,7 +2474,7 @@ window.__ModuleLoader__.load({
       if (!data) {
         return h(
           "main",
-          { className: rootClass, "aria-busy": snapshot.phase === "loading" ? "true" : "false" },
+          { className: rootClass, style: rootThemeStyle, "aria-busy": snapshot.phase === "loading" ? "true" : "false" },
           h("style", null, STYLE),
           header,
           noticeBar,
@@ -3467,7 +3544,7 @@ window.__ModuleLoader__.load({
 
       return h(
         "main",
-        { className: rootClass },
+        { className: rootClass, style: rootThemeStyle },
         h("style", null, STYLE),
         header,
         noticeBar,

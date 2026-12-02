@@ -303,6 +303,16 @@ check('panel themes and settings are present', () => {
   assert.match(client, /settingsTitle/)
   assert.match(client, /settingsFormat/)
   assert.match(client, /blenderManual/)
+  assert.match(client, /THEME_PALETTES/)
+  assert.match(client, /style: rootThemeStyle/)
+  assert.match(client, /settingsLocalOnly/)
+})
+
+check('bundled Blender runtime is packaged', () => {
+  for (const file of ['vendor/uv.exe', 'vendor/uvx.exe', 'vendor/blender_mcp.py', 'vendor/COPYING-GPL-3.0.txt']) {
+    assert.ok(exists(file), `missing ${file}`)
+  }
+  assert.ok(manifest.files.includes('vendor'), 'vendor is not in package files')
 })
 
 check('update flow has a bounded wait', () => {
