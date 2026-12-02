@@ -5,6 +5,7 @@
 - **Tripo Studio**：OAuth 登录、MCP 状态、令牌续期、一键重新授权
 - **Blender MCP**：自动检测本机多个 Blender 版本，选择版本安装 MCP for Blender 插件，启用、启动、测试连接
 - **共享模型工作区**：Tripo、Blender 和其他本地 MCP 共同读写的持久化模型目录
+- **版本更新**：每次启动 Harness 检查 GitHub 最新 Release；有新版本时在面板显示角标，确认后原地更新
 
 > A DeepSeek Harness bundle that combines Tripo Studio generation, Blender MCP
 > installation and modeling, and a persistent workspace shared by local MCPs.
@@ -19,6 +20,7 @@
 | Blender MCP | 检测到的 Blender 版本、uvx 状态、插件安装/启用状态、MCP 注册状态、连接测试、启动 Blender |
 | 模型工作区 | 当前目录、模型文件列表、大小、修改时间、目录选择/打开、保存 URL |
 | 工具探测 / 最近操作 | Tripo 工具清单、耗时、错误，以及本次面板的操作记录 |
+| 顶部操作栏 | 刷新、重启桥接、重新授权，以及「检查更新 / 更新」和「有新版本」角标 |
 
 面板每 4 秒刷新 Tripo 状态；Blender 状态约 15 秒刷新（检测结果缓存 45 秒）；工作区约 12 秒刷新。
 
@@ -27,10 +29,19 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.1.0/dsh-tripo-mcp-1.1.0.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.2.0/dsh-tripo-mcp-1.2.0.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
+
+## 版本更新
+
+- 插件激活时（每次启动 Harness）自动请求 GitHub `releases/latest` 一次，面板右上角显示当前检查结果。
+- 如果仓库最新版本高于当前版本，更新按钮旁出现 **「有新版本 vX.Y.Z」** 角标。
+- 点击更新按钮（或角标状态下的「更新 vX.Y.Z」）会弹出确认框；确认后通过 Harness 插件管理器重新安装 Release 里的 `dsh-tripo-mcp-<version>.tgz`。
+- 更新安装完成后通常需要刷新页面；如果提示 `restart-required`，重启一次 Harness 让 Host 代码生效。
+- 没有新版本时点击按钮会重新检查，并提示「已是最新版本」；无法访问 GitHub 时会显示检查失败原因，不影响 Tripo/Blender/工作区功能。
+- 更新只接受仓库 `longcheng4855-a11y/dsh-tripo-mcp` 最新 Release 的 `dsh-tripo-mcp-*.tgz`，不会安装面板传入的任意 URL。
 
 ## 首次使用
 
@@ -145,21 +156,23 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 | Tripo 401 / refresh 失效 | 面板「重新授权」；或先「退出登录」再登录。 |
 | 上游超时 / proxy CONNECT | 如果本机需要代理访问 `tripo3d.ai`，在「网络代理」里填写并保存；不需要时留空。 |
 | 工作区不可写 | 换一个普通用户目录；不要选择磁盘根目录或 Windows 系统目录。 |
+| 检查更新失败 | 确认能访问 GitHub；稍后点「检查更新」重试。检查失败不影响 Tripo/Blender/工作区。 |
+| 更新后按钮仍显示旧版本 | 刷新页面；如果提示需要重启，完全退出并重开 Harness。 |
 | 面板提示 Host 路由未注册 | 确认插件行已启用，刷新页面或重启 Harness。 |
 
 ## 开发
 
 ```powershell
 cd dsh-tripo-mcp
-npm test        # manifest、locale、icon、bundle patch、client 注册、消息键检查
+npm test        # manifest、locale、icon、bundle patch、client 注册、消息键、版本比较/更新检查
 npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 ```
 
 发布：
 
 ```powershell
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
@@ -173,6 +186,7 @@ git push origin v1.1.0
 | `blender.mjs` | Blender 检测、add-on 安装/启用、连接测试、启动、uv 安装 |
 | `workspace.mjs` | 持久化工作区、文件列表、URL 下载 |
 | `tripo-tools.mjs` | 图片上传、图生模型、工作区列表/保存等模型工具 |
+| `update.mjs` | GitHub Release 版本检查、semver 比较、更新包校验 |
 | `client.js` | 可视化面板 |
 | `skill/` | 内置 `tripo-studio-mcp` 技能 |
 

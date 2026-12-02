@@ -90,6 +90,7 @@ check('runtime files are packaged', () => {
     'blender.mjs',
     'workspace.mjs',
     'tripo-tools.mjs',
+    'update.mjs',
     'client.js',
     'cordis.patch.yml',
     'locale/*.json',
@@ -106,6 +107,7 @@ check('runtime files are packaged', () => {
     'blender.mjs',
     'workspace.mjs',
     'tripo-tools.mjs',
+    'update.mjs',
     'client.js',
     'cordis.patch.yml',
     'icon.svg',
@@ -158,7 +160,7 @@ check('embedded skill and references exist', () => {
 })
 
 check('JavaScript files parse', () => {
-  for (const file of ['index.js', 'bridge.mjs', 'blender.mjs', 'workspace.mjs', 'tripo-tools.mjs', 'client.js']) {
+  for (const file of ['index.js', 'bridge.mjs', 'blender.mjs', 'workspace.mjs', 'tripo-tools.mjs', 'update.mjs', 'client.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], {
       cwd: root,
       encoding: 'utf8',
@@ -282,6 +284,13 @@ check('client module registers the sidebar panel and main view', () => {
   assert.equal(main.options.key, 'tripo-mcp')
 
   assert.equal(registered.length, 2)
+})
+
+check('primary buttons use theme contrast tokens', () => {
+  const client = read('client.js')
+  assert.match(client, /\.tp-btn-primary\{[^}]*var\(--dsw-alias-button-primary-fill/)
+  assert.match(client, /\.tp-btn-primary\{[^}]*var\(--dsw-alias-label-primary-foreground/)
+  assert.doesNotMatch(client, /\.tp-btn-primary\{[^}]*#fff/i)
 })
 
 console.log(`\n${checks} checks passed`)

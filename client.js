@@ -197,6 +197,30 @@ window.__ModuleLoader__.load({
         actionLogout: "退出登录",
         actionProbe: "检测工具",
         actionSave: "保存代理",
+        updateCheck: "检查更新",
+        updateChecking: "检查中…",
+        updateAvailable: "有新版本",
+        updateTo: "更新",
+        updateUpToDate: "已是最新版本",
+        updateCheckFailed: "检查更新失败",
+        updateConfirmTitle: "发现新版本",
+        updateConfirmBody: "是否将 3D MCP Studio 更新到 v",
+        updateConfirmTail: "？更新会重新安装插件，完成后可能需要刷新页面或重启 Harness。",
+        updateConfirm: "立即更新",
+        updateCancel: "取消",
+        updateInstalling: "正在更新",
+        updateInstalled: "更新已安装，请重启 Harness 或刷新页面。",
+        updateRestartShort: "重启生效",
+        updateOverridden: "更新已安装，但被更高优先级的插件配置覆盖，未生效；请在插件管理器检查冲突。",
+        updateUnchanged: "插件管理器没有做出更改；请重启 Harness 后重试。",
+        updateNewerFound: "仓库出现了更新的版本 v",
+        updateNewerFoundTail: "，请重新确认。",
+        updateDone: "更新完成。",
+        updateFailed: "更新失败：",
+        updateTimeout: "更新请求已发送，但版本尚未变化；请稍后刷新页面，必要时重启 Harness。",
+        updateRelease: "查看 Release",
+        updateCurrent: "当前版本",
+        updateLatest: "最新版本",
         saving: "保存中…",
         probing: "检测中…",
         probeHint: "点击「检测工具」让 MCP 客户端连接一次 Tripo，并列出服务器返回的工具（受探测上限影响）。",
@@ -435,6 +459,30 @@ window.__ModuleLoader__.load({
         actionLogout: "Sign out",
         actionProbe: "Probe tools",
         actionSave: "Save proxy",
+        updateCheck: "Check for updates",
+        updateChecking: "Checking…",
+        updateAvailable: "Update available",
+        updateTo: "Update",
+        updateUpToDate: "You are up to date",
+        updateCheckFailed: "Update check failed",
+        updateConfirmTitle: "New version available",
+        updateConfirmBody: "Update 3D MCP Studio to v",
+        updateConfirmTail: "? The plugin will be reinstalled; you may need to refresh the page or restart Harness afterwards.",
+        updateConfirm: "Update now",
+        updateCancel: "Cancel",
+        updateInstalling: "Updating",
+        updateInstalled: "Update installed; restart Harness or refresh the page.",
+        updateRestartShort: "Restart to apply",
+        updateOverridden: "The update was installed but a higher-priority plugin patch overrides it, so it is not active; check the plugin manager for conflicts.",
+        updateUnchanged: "The plugin manager made no change; restart Harness and try again.",
+        updateNewerFound: "A newer version appeared in the repository: v",
+        updateNewerFoundTail: "; please confirm again.",
+        updateDone: "Update complete.",
+        updateFailed: "Update failed: ",
+        updateTimeout: "The update request was sent but the version has not changed yet; refresh later, or restart Harness if needed.",
+        updateRelease: "View release",
+        updateCurrent: "Current version",
+        updateLatest: "Latest version",
         saving: "Saving…",
         probing: "Probing…",
         probeHint: "Probe connects to Tripo once through the MCP client and lists the tools the server returns (subject to the probe caps).",
@@ -1016,6 +1064,7 @@ window.__ModuleLoader__.load({
           onClick: props.onClick,
           disabled: props.disabled === true,
           title: props.title,
+          autoFocus: props.autoFocus === true,
           "aria-busy": props.busy === true ? "true" : undefined,
         },
         props.icon ? h("span", { className: "tp-btnIcon" }, props.icon) : null,
@@ -1190,6 +1239,23 @@ window.__ModuleLoader__.load({
       var workspaceUrl = workspaceUrlState[0];
       var setWorkspaceUrl = workspaceUrlState[1];
 
+      var updateConfirmState = React.useState(false);
+      var updateConfirm = updateConfirmState[0];
+      var setUpdateConfirm = updateConfirmState[1];
+      var updateTargetState = React.useState("");
+      var updateTarget = updateTargetState[0];
+      var setUpdateTarget = updateTargetState[1];
+      var updateCheckingState = React.useState(false);
+      var updateChecking = updateCheckingState[0];
+      var setUpdateChecking = updateCheckingState[1];
+      var updateInstallingState = React.useState(false);
+      var updateInstalling = updateInstallingState[0];
+      var setUpdateInstalling = updateInstallingState[1];
+      var updateRestartNeededState = React.useState(false);
+      var updateRestartNeeded = updateRestartNeededState[0];
+      var setUpdateRestartNeeded = updateRestartNeededState[1];
+      var updatePollRef = React.useRef(null);
+
       var lastLogin = React.useRef(null);
       var autoRestarting = React.useRef(false);
       var lastBridgePid = React.useRef(null);
@@ -1205,6 +1271,29 @@ window.__ModuleLoader__.load({
           };
         },
         [notice],
+      );
+
+      React.useEffect(
+        function () {
+          return function () {
+            if (updatePollRef.current) clearTimeout(updatePollRef.current);
+          };
+        },
+        [],
+      );
+
+      React.useEffect(
+        function () {
+          if (!updateConfirm) return undefined;
+          var onKey = function (event) {
+            if (event.key === "Escape") setUpdateConfirm(false);
+          };
+          document.addEventListener("keydown", onKey);
+          return function () {
+            document.removeEventListener("keydown", onKey);
+          };
+        },
+        [updateConfirm],
       );
 
       React.useEffect(
@@ -1499,6 +1588,171 @@ window.__ModuleLoader__.load({
         });
       }
 
+      function checkUpdates() {
+        if (updateChecking || updateInstalling) return;
+        setUpdateChecking(true);
+        setNotice(null);
+        requestJson("/tripo-mcp/update")
+          .then(function (data) {
+            status.refresh();
+            var info = (data && data.update) || {};
+            if (info.error) {
+              setNotice({ kind: "error", text: t.updateCheckFailed + ": " + info.error });
+              return;
+            }
+            if (info.available && info.latest) {
+              setUpdateTarget(info.latest.version);
+              setUpdateConfirm(true);
+              return;
+            }
+            setNotice({ kind: "success", text: t.updateUpToDate });
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: t.updateCheckFailed + ": " + error.message });
+          })
+          .finally(function () {
+            setUpdateChecking(false);
+          });
+      }
+
+      function handleUpdateClick() {
+        if (updateNeedsRestart) return;
+        if (updateAvailable) {
+          setUpdateTarget(updateLatestVersion);
+          setUpdateConfirm(true);
+          return;
+        }
+        checkUpdates();
+      }
+
+      function pollUpdate(target, startedAt) {
+        if (updatePollRef.current) {
+          clearTimeout(updatePollRef.current);
+          updatePollRef.current = null;
+        }
+        function finish(text, kind) {
+          setUpdateInstalling(false);
+          setNotice({ kind: kind, text: text });
+          status.refresh();
+        }
+        function tick() {
+          requestJson("/tripo-mcp/status")
+            .then(function (data) {
+              if (data && data.package && data.package.version === target) {
+                updatePollRef.current = null;
+                finish(t.updateDone, "success");
+                return;
+              }
+              if (Date.now() - startedAt > 120_000) {
+                updatePollRef.current = null;
+                finish(t.updateTimeout, "warn");
+                return;
+              }
+              updatePollRef.current = setTimeout(tick, 3_000);
+            })
+            .catch(function () {
+              if (Date.now() - startedAt > 120_000) {
+                updatePollRef.current = null;
+                finish(t.updateTimeout, "warn");
+                return;
+              }
+              updatePollRef.current = setTimeout(tick, 3_000);
+            });
+        }
+        updatePollRef.current = setTimeout(tick, 1_500);
+      }
+
+      function updateErrorDetail(error) {
+        var data = error && error.data;
+        var diagnostic =
+          (data && data.diagnostic) ||
+          (data && data.install && data.install.result && data.install.result.error && data.install.result.error.diagnostic);
+        return diagnostic || (error && error.message) || "";
+      }
+
+      function confirmUpdate() {
+        var target = updateTarget;
+        if (!target) {
+          setUpdateConfirm(false);
+          return;
+        }
+        setUpdateConfirm(false);
+        setUpdateInstalling(true);
+        setNotice({ kind: "success", text: t.updateInstalling + " v" + target + "…" });
+        var startedAt = Date.now();
+        postJson("/tripo-mcp/update/install", { version: target })
+          .then(function (result) {
+            var install = (result && result.install) || {};
+            var currentVersion =
+              result && result.status && result.status.package ? result.status.package.version : null;
+            if (install.status === "failed") {
+              setUpdateInstalling(false);
+              setNotice({ kind: "error", text: t.updateFailed + updateErrorDetail({ data: result }) });
+              status.refresh();
+              return;
+            }
+            if (install.status === "restart-required" || install.status === "installed") {
+              setUpdateInstalling(false);
+              if (currentVersion === target) {
+                setUpdateRestartNeeded(false);
+                setNotice({ kind: "success", text: t.updateDone });
+              } else {
+                setUpdateRestartNeeded(true);
+                setNotice({ kind: "warn", text: t.updateInstalled });
+              }
+              status.refresh();
+              return;
+            }
+            if (install.status === "overridden") {
+              setUpdateInstalling(false);
+              setNotice({ kind: "warn", text: t.updateOverridden });
+              status.refresh();
+              return;
+            }
+            if (install.status === "unchanged") {
+              setUpdateInstalling(false);
+              setNotice({ kind: "warn", text: t.updateUnchanged });
+              status.refresh();
+              return;
+            }
+            pollUpdate(target, startedAt);
+          })
+          .catch(function (error) {
+            var data = (error && error.data) || {};
+            var info = data.update || {};
+            if (error.status === 409) {
+              setUpdateInstalling(false);
+              if (
+                info.install &&
+                (info.install.status === "restart-required" || info.install.status === "installed")
+              ) {
+                setUpdateRestartNeeded(true);
+                setNotice({ kind: "warn", text: t.updateInstalled });
+              } else if (info.available && info.latest) {
+                setUpdateTarget(info.latest.version);
+                setUpdateConfirm(true);
+                setNotice({
+                  kind: "warn",
+                  text: t.updateNewerFound + info.latest.version + t.updateNewerFoundTail,
+                });
+              } else {
+                setNotice({ kind: "success", text: t.updateUpToDate });
+              }
+              status.refresh();
+              return;
+            }
+            if (error.status) {
+              setUpdateInstalling(false);
+              setNotice({ kind: "error", text: t.updateFailed + updateErrorDetail(error) });
+              status.refresh();
+              return;
+            }
+            // The running plugin can be unloaded before it answers the request;
+            // the version poll below still detects a successful replacement.
+            pollUpdate(target, startedAt);
+          });
+      }
+
       function runBlender(action, path, body, options) {
         if (blenderBusyRef.current) return Promise.resolve();
         options = options || {};
@@ -1718,6 +1972,23 @@ window.__ModuleLoader__.load({
       var pendingAuthUrl = pendingLogin ? (login && login.authorizeUrl) || authUrl : null;
       var scopes = typeof auth.scope === "string" && auth.scope.trim() ? auth.scope.trim().split(/\s+/) : [];
       var toolNames = probe && probe.ok && Array.isArray(probe.toolNames) ? probe.toolNames : [];
+      var updateInfo = (data && data.update) || {};
+      var updateAvailable = updateInfo.available === true && Boolean(updateInfo.latest);
+      var updateLatestVersion = updateInfo.latest ? updateInfo.latest.version : "";
+      var updateInstallInfo = updateInfo.install || {};
+      var updateNeedsRestart = Boolean(
+        updateInstallInfo.status === "restart-required" ||
+          updateRestartNeeded ||
+          (updateInstallInfo.status === "installed" &&
+            updateInstallInfo.target &&
+            (!data || !data.package || data.package.version !== updateInstallInfo.target)),
+      );
+      var updateBusy = Boolean(
+        updateInstallInfo.status === "installing" ||
+          updateInstalling ||
+          updateChecking ||
+          updateInfo.checking,
+      );
       var blenderDetection = (blenderData && blenderData.detection) || {};
       var blenderVersions = Array.isArray(blenderDetection.versions) ? blenderDetection.versions : [];
       var selectedBlender = blenderVersions.find(function (entry) {
@@ -1777,6 +2048,34 @@ window.__ModuleLoader__.load({
             icon: h(Glyph, { name: "key", size: 15 }),
           },
           busy === "login" ? t.loggingIn : auth.signedIn ? t.reauth : t.login,
+        ),
+        h(
+          "div",
+          { className: "tp-updateAction" },
+          h(
+            Button,
+            {
+              onClick: handleUpdateClick,
+              disabled: Boolean(busy) || updateBusy || updateNeedsRestart || !data,
+              icon: h(Glyph, { name: "refresh", size: 15 }),
+            },
+            updateNeedsRestart
+              ? t.updateRestartShort
+              : updateInstalling || updateInstallInfo.status === "installing"
+                ? t.updateInstalling + "…"
+                : updateChecking || updateInfo.checking
+                  ? t.updateChecking
+                  : updateAvailable
+                    ? t.updateTo + " v" + updateLatestVersion
+                    : t.updateCheck,
+          ),
+          updateAvailable && !updateNeedsRestart
+            ? h(
+                "span",
+                { className: "tp-updateBadge", role: "status", "aria-live": "polite" },
+                t.updateAvailable + " v" + updateLatestVersion,
+              )
+            : null,
         ),
       );
 
@@ -2798,6 +3097,78 @@ window.__ModuleLoader__.load({
               (data.service || t.notAvailable),
           ),
         ),
+        updateConfirm
+          ? h(
+              "div",
+              {
+                className: "tp-modalOverlay",
+                onClick: function () {
+                  setUpdateConfirm(false);
+                },
+              },
+              h(
+                "section",
+                {
+                  className: "tp-modal",
+                  role: "dialog",
+                  "aria-modal": "true",
+                  "aria-labelledby": "tp-update-title",
+                  "aria-describedby": "tp-update-desc",
+                  onClick: function (event) {
+                    event.stopPropagation();
+                  },
+                },
+                h("h2", { className: "tp-modalTitle", id: "tp-update-title" }, t.updateConfirmTitle + " v" + updateTarget),
+                h(
+                  "p",
+                  { className: "tp-modalMeta" },
+                  t.updateCurrent +
+                    " v" +
+                    ((data.package && data.package.version) || "") +
+                    " → " +
+                    t.updateLatest +
+                    " v" +
+                    updateTarget,
+                ),
+                h("p", { className: "tp-modalText", id: "tp-update-desc" }, t.updateConfirmBody + updateTarget + t.updateConfirmTail),
+                updateInfo.latest && updateInfo.latest.htmlUrl
+                  ? h(
+                      "a",
+                      {
+                        className: "tp-modalLink",
+                        href: updateInfo.latest.htmlUrl,
+                        target: "_blank",
+                        rel: "noopener noreferrer",
+                      },
+                      t.updateRelease,
+                    )
+                  : null,
+                h(
+                  "div",
+                  { className: "tp-modalActions" },
+                  h(
+                    Button,
+                    {
+                      onClick: function () {
+                        setUpdateConfirm(false);
+                      },
+                    },
+                    t.updateCancel,
+                  ),
+                  h(
+                    Button,
+                    {
+                      variant: "primary",
+                      autoFocus: true,
+                      onClick: confirmUpdate,
+                      icon: h(Glyph, { name: "refresh", size: 14 }),
+                    },
+                    t.updateConfirm,
+                  ),
+                ),
+              ),
+            )
+          : null,
       );
     }
 
@@ -2813,11 +3184,13 @@ window.__ModuleLoader__.load({
       ".tp-version{font-size:11px;color:var(--dsw-alias-label-secondary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums}",
       ".tp-sub{margin:7px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".tp-actions{display:flex;gap:8px;flex-wrap:wrap}",
+      ".tp-updateAction{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".tp-updateBadge{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-brand-primary);border-radius:999px;padding:1px 7px;font-size:10.5px;color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-1);white-space:nowrap;font-variant-numeric:tabular-nums}",
       ".tp-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.4;padding:5px 11px;border-radius:8px;cursor:pointer;text-decoration:none;white-space:nowrap}",
       ".tp-btn:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}",
       ".tp-btn:disabled{opacity:.55;cursor:not-allowed}",
-      ".tp-btn-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff}",
-      ".tp-btn-primary:hover{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);filter:brightness(1.06)}",
+      ".tp-btn-primary{background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));border-color:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,var(--dsw-alias-bg-base))}",
+      ".tp-btn-primary:hover{background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary));border-color:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary));filter:none}",
       ".tp-btn-danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}",
       ".tp-btnIcon{display:inline-flex;flex:none}",
       ".tp-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:2px 9px;font-size:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);white-space:nowrap}",
@@ -2894,6 +3267,13 @@ window.__ModuleLoader__.load({
       ".tp-logDot.is-fail{background:var(--dsw-alias-state-error-primary)}",
       ".tp-logText{overflow-wrap:anywhere}",
       ".tp-foot{margin-top:16px;font-size:11px;color:var(--dsw-alias-label-secondary);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}",
+      ".tp-modalOverlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 68%,transparent)}",
+      ".tp-modal{width:min(440px,100%);box-sizing:border-box;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;padding:20px 22px;color:var(--dsw-alias-label-primary)}",
+      ".tp-modalTitle{font-size:16px;font-weight:600;margin:0 0 8px}",
+      ".tp-modalMeta{font-size:11.5px;color:var(--dsw-alias-label-secondary);margin:0 0 8px;font-variant-numeric:tabular-nums}",
+      ".tp-modalText{font-size:12.5px;line-height:1.65;color:var(--dsw-alias-label-secondary);margin:0 0 10px}",
+      ".tp-modalLink{display:inline-block;font-size:12px;color:var(--dsw-alias-brand-primary);text-decoration:none;margin-bottom:14px}",
+      ".tp-modalActions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}",
       ".tp-loading{display:flex;align-items:center;gap:9px;padding:30px 4px;color:var(--dsw-alias-label-secondary);font-size:12.5px}",
       ".tp-spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--dsw-alias-border-l1);border-top-color:var(--dsw-alias-brand-primary);animation:tpSpin .8s linear infinite}",
       "@keyframes tpSpin{to{transform:rotate(360deg)}}",

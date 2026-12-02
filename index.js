@@ -34,6 +34,7 @@ import {
   writeBlenderState,
 } from './blender.mjs'
 import { createTripoTools, registerTripoTools } from './tripo-tools.mjs'
+import { createUpdateChecker } from './update.mjs'
 import { createWorkspaceStore, defaultWorkspacePath } from './workspace.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -274,6 +275,33 @@ export function apply(ctx, config = {}) {
   } catch (error) {
     log(`workspace unavailable: ${error.message}`)
   }
+  const updateChecker = createUpdateChecker({
+    currentVersion: version,
+    logger: { log: (message) => log(message), warn: (message) => log(message) },
+  })
+  const updateInstall = {
+    status: 'idle',
+    target: null,
+    startedAt: 0,
+    result: null,
+    error: null,
+  }
+  const projectInstall = (withDiagnostics = false) => {
+    const result = updateInstall.result
+      ? {
+          ...updateInstall.result,
+          error: updateInstall.result.error
+            ? {
+                code: updateInstall.result.error.code,
+                ...(withDiagnostics && updateInstall.result.error.diagnostic
+                  ? { diagnostic: updateInstall.result.error.diagnostic }
+                  : {}),
+              }
+            : null,
+        }
+      : null
+    return { ...updateInstall, result }
+  }
 
   const state = {
     child: undefined,
@@ -437,6 +465,7 @@ export function apply(ctx, config = {}) {
   }
 
   void start()
+  void updateChecker.check()
 
   const blenderView = () => {
     try {
@@ -614,6 +643,7 @@ export function apply(ctx, config = {}) {
         mcp: blenderView(),
       },
       workspace: { path: workspace.getPath() },
+      update: { ...updateChecker.snapshot(), install: projectInstall() },
     }
     try {
       const data = await bridgeRequest(port, controlToken, 'GET', '/control/status', undefined, STATUS_TIMEOUT_MS)
@@ -1085,6 +1115,143 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  // ── Release update check and install ────────────────────────────────────
+
+  const handleUpdateCheck = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'GET') {
+      rejectMethod(response, 'GET')
+      return
+    }
+    const update = await updateChecker.check()
+    sendJson(response, 200, { ok: true, update: { ...update, install: projectInstall() } })
+  }
+
+  const handleUpdateInstall = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || (body.version !== undefined && typeof body.version !== 'string')) {
+      sendJson(response, 400, { ok: false, error: '请求体版本无效 / Invalid version in request body' })
+      return
+    }
+    const update = await updateChecker.check()
+    if (!update.available || !update.latest) {
+      sendJson(response, 409, {
+        ok: false,
+        error: '当前没有可用更新 / No update is available',
+        update: { ...update, install: projectInstall() },
+      })
+      return
+    }
+    if (body.version && body.version !== update.latest.version) {
+      sendJson(response, 409, {
+        ok: false,
+        error: '目标版本不是仓库最新版本 / The requested version is not the latest release',
+        update: { ...update, install: projectInstall() },
+      })
+      return
+    }
+    if (updateInstall.status === 'installing') {
+      sendJson(response, 409, {
+        ok: false,
+        error: '已有更新正在进行 / An update is already running',
+        update: { ...update, install: projectInstall() },
+      })
+      return
+    }
+    if (updateInstall.status === 'restart-required' || updateInstall.status === 'installed') {
+      sendJson(response, 409, {
+        ok: false,
+        error: '更新已安装，请重启 Harness / The update is installed; restart Harness',
+        update: { ...update, install: projectInstall() },
+      })
+      return
+    }
+    const release = updateChecker.latestRelease()
+    if (!release || release.version !== update.latest.version) {
+      sendJson(response, 409, {
+        ok: false,
+        error: '仓库 Release 信息不完整 / Release metadata is incomplete',
+        update: { ...update, install: projectInstall() },
+      })
+      return
+    }
+    const manager = typeof ctx.get === 'function' ? ctx.get('pluginManager') : undefined
+    if (!manager || typeof manager.installBundle !== 'function') {
+      sendJson(response, 503, {
+        ok: false,
+        error: '插件管理器不可用，无法自动更新 / The plugin manager is unavailable',
+        update: { ...update, install: projectInstall() },
+      })
+      return
+    }
+    updateInstall.status = 'installing'
+    updateInstall.target = release.version
+    updateInstall.startedAt = Date.now()
+    updateInstall.result = null
+    updateInstall.error = null
+    try {
+      const result = await manager.installBundle(release.assetUrl, {
+        enabled: true,
+        expected: { name: PACKAGE_NAME, version: release.version },
+      })
+      const application = result.application
+      const status =
+        application === 'restart-required'
+          ? 'restart-required'
+          : application === 'overridden'
+            ? 'overridden'
+            : application === 'cancelled'
+              ? 'failed'
+              : application === 'failed'
+                ? 'failed'
+                : result.changed === false
+                  ? 'unchanged'
+                  : 'installed'
+      updateInstall.status = status
+      updateInstall.result = {
+        application,
+        stage: result.stage,
+        target: release.version,
+        version: result.version ?? null,
+        changed: result.changed === true,
+        restartReason: result.restartReason ?? null,
+        pendingBuilds: Array.isArray(result.pendingBuilds) ? result.pendingBuilds : [],
+        error: result.error
+          ? {
+              code: result.error.code,
+              diagnostic:
+                typeof result.error.diagnostic === 'string' ? result.error.diagnostic.slice(0, 2000) : undefined,
+            }
+          : null,
+      }
+      if (status === 'failed') updateInstall.error = result.error?.code || 'install failed'
+      const ok = status !== 'failed'
+      const diagnostic = updateInstall.result.error?.diagnostic
+      sendJson(response, ok ? 200 : 502, {
+        ok,
+        ...(ok ? {} : { error: updateInstall.error || 'install failed' }),
+        ...(diagnostic ? { diagnostic } : {}),
+        install: projectInstall(true),
+        update: { ...updateChecker.snapshot(), install: projectInstall() },
+        status: await composeStatus(),
+      })
+    } catch (error) {
+      updateInstall.status = 'failed'
+      updateInstall.error = error.message
+      sendJson(response, 502, {
+        ok: false,
+        error: error.message,
+        install: projectInstall(true),
+        update: { ...updateChecker.snapshot(), install: projectInstall() },
+      })
+    }
+  }
+
   ctx.inject(['webServer'], (webCtx) => {
     const server = webCtx.webServer
     if (!server || typeof server.register !== 'function') return
@@ -1107,6 +1274,8 @@ export function apply(ctx, config = {}) {
       ['/workspace/set', handleWorkspaceSet],
       ['/workspace/open', handleWorkspaceOpen],
       ['/workspace/save', handleWorkspaceSave],
+      ['/tripo-mcp/update', handleUpdateCheck],
+      ['/tripo-mcp/update/install', handleUpdateInstall],
     ]
     webCtx.effect(() => {
       const disposers = routes.map(([routePath, handler]) =>
