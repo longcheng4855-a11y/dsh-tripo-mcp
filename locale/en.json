@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "3D MCP Studio",
-    "description": "Combines Tripo Studio generation with a Blender MCP installation and a shared persistent model workspace. The sidebar panel (3D MCP) checks the Tripo account and MCP connection, detects installed Blender versions, installs the MCP for Blender add-on into the selected version, enables it, tests the Blender socket and launches Blender. The workspace directory is shared by Tripo, Blender and other local MCPs; model tools can upload an image and submit a Tripo image-to-model task, or save signed Tripo model URLs into the workspace. Tripo generation spends Tripo credits; tokens and workspace selection stay on this machine."
+    "description": "Combines Tripo Studio generation, Blender MCP installation, a shared persistent model workspace and panel settings. The sidebar panel (3D MCP) checks the Tripo account and MCP connection, detects installed Blender versions or accepts a manual blender.exe path, installs the MCP for Blender add-on into the selected version, enables it, tests the Blender socket and launches Blender. The workspace directory is shared by Tripo, Blender and other local MCPs; model tools can upload an image and submit a Tripo image-to-model task, and download completed models in the preferred format. Settings offer pink/white/black/follow-system themes and a GLB/FBX/OBJ/STL/USDZ/3MF preferred download format. Tripo generation spends Tripo credits; tokens and settings stay on this machine."
   }
 }

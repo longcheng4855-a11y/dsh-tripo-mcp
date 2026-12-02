@@ -45,6 +45,17 @@ print("BLENDER_MCP_RESULT " + json.dumps(result))
 `
 
 const detectCache = { at: 0, value: null }
+let manualExecutable = ''
+
+/** Set (or clear) a user-supplied Blender executable that must be included in detection. */
+export function setBlenderManualExecutable(value) {
+  manualExecutable = typeof value === 'string' && value.trim() ? path.resolve(value.trim()) : ''
+  invalidateBlenderDetection()
+}
+
+export function getBlenderManualExecutable() {
+  return manualExecutable
+}
 
 function run(command, args, options = {}) {
   const timeoutMs = options.timeoutMs ?? 30_000
@@ -186,6 +197,28 @@ async function readVersion(executable) {
   return null
 }
 
+/**
+ * Validate a user-supplied Blender executable. Unlike readVersion(), this must
+ * see real `Blender x.y.z` output, not a version-looking folder name.
+ */
+export async function probeBlenderExecutable(value) {
+  const executable = path.resolve(String(value || '').trim())
+  if (!fs.existsSync(executable)) throw new Error('Blender 路径不存在 / Blender path does not exist')
+  if (!fs.statSync(executable).isFile()) throw new Error('Blender 路径不是文件 / Blender path is not a file')
+  const result = await run(executable, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS })
+  const match = VERSION_RE.exec(result.stdout) || VERSION_RE.exec(result.stderr)
+  if (!match) {
+    throw new Error(
+      '该文件没有返回 Blender 版本，请确认选择的是 blender.exe / The file did not return a Blender version; select blender.exe',
+    )
+  }
+  return {
+    executable,
+    version: `${match[1]}.${match[2]}${match[3] ? `.${match[3]}` : ''}`,
+    majorMinor: `${match[1]}.${match[2]}`,
+  }
+}
+
 export function blenderAppDataBase() {
   if (process.platform === 'win32') {
     return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Blender Foundation', 'Blender')
@@ -300,6 +333,9 @@ function findFileRecursive(root, name) {
 
 async function candidateExecutables() {
   const candidates = []
+  if (manualExecutable && fs.existsSync(manualExecutable) && fs.statSync(manualExecutable).isFile()) {
+    candidates.push(manualExecutable)
+  }
   const extra = process.env.BLENDER_MCP_EXTRA_PATHS
   if (extra) {
     for (const entry of extra.split(path.delimiter)) {
@@ -371,6 +407,10 @@ export async function detectBlender({ force = false } = {}) {
     const installDir = path.dirname(executable)
     const addonDir = addonDirectoryFor(version.majorMinor)
     const installed = hasAddon(addonDir)
+    const source =
+      manualExecutable && path.resolve(executable).toLowerCase() === path.resolve(manualExecutable).toLowerCase()
+        ? 'manual'
+        : 'auto'
     versions.push({
       id: crypto.createHash('sha1').update(executable.toLowerCase()).digest('hex').slice(0, 12),
       version: version.version,
@@ -380,6 +420,7 @@ export async function detectBlender({ force = false } = {}) {
       addonDir,
       addonInstalled: installed,
       running,
+      source,
     })
   }
   versions.sort((a, b) => b.majorMinor.localeCompare(a.majorMinor, undefined, { numeric: true }) || b.version.localeCompare(a.version, undefined, { numeric: true }))

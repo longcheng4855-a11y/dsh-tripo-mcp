@@ -1,10 +1,11 @@
 # 3D MCP Studio · Tripo + Blender + 共享模型工作区
 
-一个 DeepSeek Harness 插件（bundle `dsh-tripo-mcp`），把三件事放在一个可视化面板里：
+一个 DeepSeek Harness 插件（bundle `dsh-tripo-mcp`），把几个能力放在一个可视化面板里：
 
 - **Tripo Studio**：OAuth 登录、MCP 状态、令牌续期、一键重新授权
-- **Blender MCP**：自动检测本机多个 Blender 版本，选择版本安装 MCP for Blender 插件，启用、启动、测试连接
+- **Blender MCP**：自动检测本机多个 Blender 版本；检测不到时可手动指定 `blender.exe`；选择版本安装 MCP for Blender 插件，启用、启动、测试连接
 - **共享模型工作区**：Tripo、Blender 和其他本地 MCP 共同读写的持久化模型目录
+- **设置**：面板主题（粉色 / 白色 / 黑色 / 跟随系统）和首选模型下载格式（GLB/FBX/OBJ/STL/USDZ/3MF）
 - **版本更新**：每次启动 Harness 检查 GitHub 最新 Release；有新版本时在面板显示角标，确认后原地更新
 
 > A DeepSeek Harness bundle that combines Tripo Studio generation, Blender MCP
@@ -17,8 +18,9 @@
 | 卡片 | 内容 |
 | --- | --- |
 | Tripo 账号 / MCP 连接 | 登录状态、令牌到期、scopes、MCP 工具数量、桥接进程、授权与代理 |
-| Blender MCP | 检测到的 Blender 版本、uvx 状态、插件安装/启用状态、MCP 注册状态、连接测试、启动 Blender |
+| Blender MCP | 检测到的 Blender 版本、手动 exe 路径、uvx 状态、插件安装/启用状态、MCP 注册状态、连接测试、启动 Blender |
 | 模型工作区 | 当前目录、模型文件列表、大小、修改时间、目录选择/打开、保存 URL |
+| 设置 | 面板主题切换、首选模型下载格式 |
 | 工具探测 / 最近操作 | Tripo 工具清单、耗时、错误，以及本次面板的操作记录 |
 | 顶部操作栏 | 刷新、重启桥接、重新授权，以及「检查更新 / 更新」和「有新版本」角标 |
 
@@ -29,7 +31,7 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.2.0/dsh-tripo-mcp-1.2.0.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.0/dsh-tripo-mcp-1.3.0.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
@@ -56,10 +58,11 @@ https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.2.0/dsh
 
 1. 先安装 Blender（[blender.org/download](https://www.blender.org/download/)），至少打开一次。
 2. 回到面板点「重新检测」；如果装了多个版本，会在下拉框中全部列出，自行选择目标版本。
-3. 点击「安装 MCP 到所选版本」。插件会通过 `uvx` 获取上游 `mcp-for-blender@2.4.1`，把 MCP for Blender 插件写入所选 Blender 的 `scripts/addons` 目录并尝试自动启用。
-4. 如果 Blender 正在运行，需要重启 Blender；然后在 3D 视图侧栏打开 **MCP for Blender**，点击 **Start MCP Server**（端口 9876）。
-5. 点击「测试连接」确认端口可达；点击「启动 Blender」可以由面板直接拉起所选 Blender。
-6. 启用后，智能体获得 `mcp__blender__*` 工具，例如 `get_scene_info`、`execute_blender_code`、`generate_3d`、`search_assets`、`import_asset`。可以用 `execute_blender_code` 执行任意 `bpy` 建模、布置、灯光、相机和渲染代码。
+3. 如果自动检测不到，在 Blender 卡片底部的「手动指定 blender.exe」里粘贴完整路径（例如 `C:\Program Files\Blender Foundation\Blender 4.5\blender.exe`），点「保存并检测」。路径会持久化并加入版本列表，标记为「手动」。
+4. 点击「安装 MCP 到所选版本」。插件会通过 `uvx` 获取上游 `mcp-for-blender@2.4.1`，把 MCP for Blender 插件写入所选 Blender 的 `scripts/addons` 目录并尝试自动启用。
+5. 如果 Blender 正在运行，需要重启 Blender；然后在 3D 视图侧栏打开 **MCP for Blender**，点击 **Start MCP Server**（端口 9876）。
+6. 点击「测试连接」确认端口可达；点击「启动 Blender」可以由面板直接拉起所选 Blender。
+7. 启用后，智能体获得 `mcp__blender__*` 工具，例如 `get_scene_info`、`execute_blender_code`、`generate_3d`、`search_assets`、`import_asset`。可以用 `execute_blender_code` 执行任意 `bpy` 建模、布置、灯光、相机和渲染代码。
 
 > 安装 Blender MCP 需要 `uv`/`uvx`。面板检测不到时会显示「安装 uv」按钮；Windows 上会从 astral.sh 官方 GitHub Release 下载 uv 到 `%USERPROFILE%\.local\bin`。你也可以自己安装 uv 后点「重新检测」。
 
@@ -75,6 +78,14 @@ https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.2.0/dsh
 - Windows：`%USERPROFILE%\Documents\DSH 3D Workspace`（没有 Documents 时用 `%USERPROFILE%\DSH 3D Workspace`）
 - macOS / Linux：`~/DSH 3D Workspace`
 
+### 4. 设置
+
+在「设置」卡片里：
+
+- **外观主题**：粉色 / 白色 / 黑色 / 跟随系统。只影响本插件面板；「跟随系统」读取操作系统的浅色/深色偏好。
+- **首选下载格式**：GLB / FBX / OBJ / STL / USDZ / 3MF。智能体用 `tripo_download_model` 保存已完成的模型时，会优先使用该格式：原生文件已经是该格式就直接下载，否则提交 Tripo 导出任务；导出可能受套餐或导出配额限制，失败时会回退原生格式并报告。
+- 设置保存在 `tokenDir/studio-settings.json`。
+
 ## 用图片生成 3D 模型
 
 Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个宿主工具，把“本地文件 → 上传授权 → 签名 PUT → Tripo 任务”串起来：
@@ -84,13 +95,14 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 | `tripo_upload_image` | 上传本地 PNG/JPEG/WebP（≤20 MiB），返回 `image_key`，供 `tripo_image_to_model` 使用 | 否 |
 | `tripo_generate_from_image` | 上传图片并直接提交 Tripo image-to-model 任务；返回 task 结果、`image_key` 和 `idempotency_key` | **是** |
 | `tripo_workspace_list` | 列出共享工作区里的模型/图片绝对路径 | 否 |
-| `tripo_save_to_workspace` | 把 Tripo 的 `model_url`/图片 URL 下载到工作区 | 否 |
+| `tripo_save_to_workspace` | 把 Tripo 的 `model_url`/图片 URL 原样下载到工作区 | 否 |
+| `tripo_download_model` | 按「首选下载格式」下载已完成的模型；原生格式不匹配时自动导出（可能受配额限制），失败回退原生格式 | 否（导出可能受套餐/配额限制） |
 
 使用方式：把图片作为附件发到会话，然后让智能体“用这张图生成 3D 模型”。智能体会：
 
 1. 用图片的本地路径调用 `tripo_generate_from_image`（需要 `family`、`model_version`、`texture`）；
 2. 用 `mcp__tripo__tripo_get_model_task` 轮询任务；
-3. 用 `tripo_save_to_workspace` 把 `model_url` 保存到工作区；
+3. 用 `tripo_download_model` 按首选格式把模型保存到工作区（原生格式匹配时直接下载，否则导出）；
 4. 需要 Blender 时，用 `mcp__blender__execute_blender_code` 或 `import_asset` 从工作区绝对路径导入。
 
 `tripo_generate_from_image` 会消耗 Tripo 积分，只应在用户明确要求生成时调用。`tripo_upload_image` 只上传，不生成、不计费。
@@ -129,7 +141,7 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 ## Blender MCP 细节
 
 - 使用上游项目 [`mcp-for-blender`](https://github.com/ahujasid/mcp-for-blender) **2.4.1** 作为 MCP 服务器和 Blender add-on。插件不重新分发它，而是通过 `uvx` 安装/运行，安装时写入所选 Blender 的用户 addons 目录。
-- 兼容 Blender 3.0+；面板会运行 `blender.exe --version` 读取真实版本，并区分多个安装。
+- 兼容 Blender 3.0+；面板会运行 `blender.exe --version` 读取真实版本，并区分多个安装。自动检测不到时，可以手动粘贴 `blender.exe` 完整路径，路径会持久化并加入版本列表。
 - add-on 以单文件 `blender_mcp.py` 安装；启用通过 Blender 后台脚本调用 `addon_utils.enable('blender_mcp')` 并保存用户偏好。
 - Blender 正在运行时不会强行改偏好，面板会提示重启 Blender 后手动启用。
 - 连接测试直接 TCP 连接 `127.0.0.1:9876`，发送 `{"type":"ping"}`；成功说明 Blender add-on 的 MCP server 正在监听。
@@ -139,7 +151,7 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 ## 数据与隐私
 
 - Tripo OAuth 令牌只保存在本机 `tokenDir`，面板只读取元数据，不返回令牌内容。
-- Blender 安装记录、工作区选择保存在 `tokenDir/blender.json`、`tokenDir/workspace.json`。
+- Blender 安装记录、工作区选择、面板主题和首选下载格式保存在 `tokenDir/blender.json`、`tokenDir/workspace.json`、`tokenDir/studio-settings.json`。
 - 所有控制请求只走 `127.0.0.1`；Tripo 桥接控制 API 还要求每次启动随机生成的 `x-tripo-control` 令牌。
 - Blender MCP 遥测通过环境变量关闭；`mcp-for-blender` 仍可能按其自身策略访问网络（例如生成类工具），请以它的说明为准。
 - 工作区是普通本地目录，任何能读该目录的本地程序都可以读取其中的模型。
@@ -148,7 +160,9 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 
 | 现象 | 处理 |
 | --- | --- |
-| 未检测到 Blender | 确认已安装 Blender 并至少打开过一次；点「重新检测」。也支持 `BLENDER_MCP_EXTRA_PATHS` 环境变量追加路径。 |
+| 未检测到 Blender | 确认已安装 Blender 并至少打开过一次；点「重新检测」。也可以在 Blender 卡片底部手动粘贴 `blender.exe` 完整路径后「保存并检测」。 |
+| 手动路径无效 | 必须指向真正的 Blender 可执行文件（`blender.exe` / `Blender`），且该文件能执行 `--version`。 |
+| 首选格式下载失败 | 导出可能受套餐/配额限制；工具会回退原生格式并返回 warning。可在「设置」里改回 GLB 或检查 Tripo 套餐。 |
 | 没有 uv/uvx | 点面板里的「安装 uv」，或自行安装 uv 后重新检测。 |
 | 安装成功但未启用 | 重启 Blender，在 3D 视图侧栏启用 MCP for Blender；或关闭 Blender 后点「启用 MCP」。 |
 | 测试连接失败 | 打开 Blender → 3D 视图侧栏 → MCP for Blender → Start MCP Server；确认 9876 未被占用。 |
@@ -171,8 +185,8 @@ npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 发布：
 
 ```powershell
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
@@ -185,7 +199,8 @@ git push origin v1.2.0
 | `bridge.mjs` | Tripo 本地桥接：OAuth、令牌续期、MCP 转发、控制 API |
 | `blender.mjs` | Blender 检测、add-on 安装/启用、连接测试、启动、uv 安装 |
 | `workspace.mjs` | 持久化工作区、文件列表、URL 下载 |
-| `tripo-tools.mjs` | 图片上传、图生模型、工作区列表/保存等模型工具 |
+| `settings.mjs` | 面板主题、首选下载格式、手动 Blender 路径的持久化 |
+| `tripo-tools.mjs` | 图片上传、图生模型、工作区列表/保存、按首选格式下载模型等工具 |
 | `update.mjs` | GitHub Release 版本检查、semver 比较、更新包校验 |
 | `client.js` | 可视化面板 |
 | `skill/` | 内置 `tripo-studio-mcp` 技能 |

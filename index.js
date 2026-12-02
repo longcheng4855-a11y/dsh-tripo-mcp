@@ -29,10 +29,13 @@ import {
   installUv,
   invalidateBlenderDetection,
   launchBlender,
+  probeBlenderExecutable,
   readBlenderState,
+  setBlenderManualExecutable,
   testBlenderConnection,
   writeBlenderState,
 } from './blender.mjs'
+import { MODEL_FORMATS, STUDIO_THEMES, createStudioSettings } from './settings.mjs'
 import { createTripoTools, registerTripoTools } from './tripo-tools.mjs'
 import { createUpdateChecker } from './update.mjs'
 import { createWorkspaceStore, defaultWorkspacePath } from './workspace.mjs'
@@ -269,6 +272,8 @@ export function apply(ctx, config = {}) {
   const workspaceDefault = typeof config.workspace === 'string' && config.workspace.trim()
     ? path.resolve(config.workspace.trim())
     : defaultWorkspacePath()
+  const studioSettings = createStudioSettings({ tokenDir })
+  setBlenderManualExecutable(studioSettings.get().blenderPath)
   const workspace = createWorkspaceStore({ tokenDir, defaultPath: workspaceDefault })
   try {
     workspace.ensure()
@@ -643,6 +648,7 @@ export function apply(ctx, config = {}) {
         mcp: blenderView(),
       },
       workspace: { path: workspace.getPath() },
+      settings: studioSettings.get(),
       update: { ...updateChecker.snapshot(), install: projectInstall() },
     }
     try {
@@ -1115,6 +1121,90 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  // ── Studio preferences and manual Blender path ───────────────────────────
+
+  const handleStudioSettings = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendJson(response, 400, { ok: false, error: '请求体无效 / Invalid request body' })
+      return
+    }
+    const patch = {}
+    if (body.theme !== undefined) {
+      if (!STUDIO_THEMES.includes(body.theme)) {
+        sendJson(response, 400, { ok: false, error: '主题无效 / Invalid theme' })
+        return
+      }
+      patch.theme = body.theme
+    }
+    if (body.preferredFormat !== undefined) {
+      if (!MODEL_FORMATS.includes(body.preferredFormat)) {
+        sendJson(response, 400, { ok: false, error: '下载格式无效 / Invalid download format' })
+        return
+      }
+      patch.preferredFormat = body.preferredFormat
+    }
+    if (!Object.keys(patch).length) {
+      sendJson(response, 400, { ok: false, error: '没有可保存的设置 / No settings to save' })
+      return
+    }
+    try {
+      const settings = studioSettings.update(patch)
+      sendJson(response, 200, { ok: true, settings, status: await composeStatus() })
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: error.message })
+    }
+  }
+
+  const handleBlenderPath = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body.path !== 'string') {
+      sendJson(response, 400, { ok: false, error: '请求体缺少 path / Request body is missing path' })
+      return
+    }
+    const raw = body.path.trim().replace(/^"(.*)"$/, '$1').trim()
+    if (!raw) {
+      studioSettings.update({ blenderPath: '' })
+      setBlenderManualExecutable('')
+      invalidateBlenderDetection()
+      const detection = await detectBlender({ force: true })
+      sendJson(response, 200, {
+        ok: true,
+        cleared: true,
+        detection,
+        settings: studioSettings.get(),
+        state: readBlenderState(tokenDir),
+      })
+      return
+    }
+    try {
+      const version = await probeBlenderExecutable(raw)
+      studioSettings.update({ blenderPath: version.executable })
+      setBlenderManualExecutable(version.executable)
+      invalidateBlenderDetection()
+      const detection = await detectBlender({ force: true })
+      sendJson(response, 200, {
+        ok: true,
+        version,
+        detection,
+        settings: studioSettings.get(),
+        state: readBlenderState(tokenDir),
+      })
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: error.message })
+    }
+  }
+
   // ── Release update check and install ────────────────────────────────────
 
   const handleUpdateCheck = async (webCtx, request, response) => {
@@ -1262,6 +1352,8 @@ export function apply(ctx, config = {}) {
       ['/tripo-mcp/refresh', handleRefresh],
       ['/tripo-mcp/logout', handleLogout],
       ['/tripo-mcp/settings', handleSettings],
+      ['/studio/settings', handleStudioSettings],
+      ['/blender/path', handleBlenderPath],
       ['/tripo-mcp/probe', handleProbe],
       ['/tripo-mcp/restart', handleRestart],
       ['/blender/status', handleBlenderStatus],
@@ -1297,7 +1389,11 @@ export function apply(ctx, config = {}) {
 
   ctx.inject(['tools'], (toolCtx) => {
     try {
-      const tools = createTripoTools({ port, workspace })
+      const tools = createTripoTools({
+        port,
+        workspace,
+        getPreferredFormat: () => studioSettings.get().preferredFormat,
+      })
       toolCtx.effect(() => registerTripoTools(toolCtx, tools), '3d-mcp-studio: workspace and image tools')
     } catch (error) {
       log(`model tools unavailable: ${error.message}`)
@@ -1313,12 +1409,14 @@ export function apply(ctx, config = {}) {
             order: 73,
             text: () => {
               const saved = readBlenderState(tokenDir)
+              const settings = studioSettings.get()
               const blenderText = saved?.enabled && blenderView().registered
                 ? 'Blender MCP tools are registered as mcp__blender__*: use get_scene_info and execute_blender_code for modeling, arrangement and rendering; import workspace files by their absolute paths.'
                 : 'Blender MCP is not enabled. Open the 3D MCP Studio panel to detect Blender, install the add-on and register the tools.'
               return [
                 `Shared 3D workspace: ${workspace.getPath()}`,
                 'Use tripo_workspace_list to find models and tripo_save_to_workspace to save a signed Tripo model_url or image URL into that directory. Other local MCPs, including Blender, can read the same absolute paths.',
+                `Preferred model download format: ${settings.preferredFormat}. When downloading a completed Tripo model into the workspace, call tripo_download_model with its model_id (or pass format explicitly for a one-off request). That tool saves the native file when it already matches, otherwise exports the preferred format; export may require plan quota.`,
                 'To create a model from an image the user supplied, call tripo_generate_from_image with the image file path, family, model_version and texture. It uploads the image and submits a Tripo task; this spends Tripo credits. Use tripo_upload_image when only an image_key is needed. Poll the task with the mcp__tripo__* task tools.',
                 blenderText,
               ].join('\n')

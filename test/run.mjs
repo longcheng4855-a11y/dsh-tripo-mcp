@@ -89,6 +89,7 @@ check('runtime files are packaged', () => {
     'bridge.mjs',
     'blender.mjs',
     'workspace.mjs',
+    'settings.mjs',
     'tripo-tools.mjs',
     'update.mjs',
     'client.js',
@@ -106,6 +107,7 @@ check('runtime files are packaged', () => {
     'bridge.mjs',
     'blender.mjs',
     'workspace.mjs',
+    'settings.mjs',
     'tripo-tools.mjs',
     'update.mjs',
     'client.js',
@@ -160,7 +162,7 @@ check('embedded skill and references exist', () => {
 })
 
 check('JavaScript files parse', () => {
-  for (const file of ['index.js', 'bridge.mjs', 'blender.mjs', 'workspace.mjs', 'tripo-tools.mjs', 'update.mjs', 'client.js']) {
+  for (const file of ['index.js', 'bridge.mjs', 'blender.mjs', 'workspace.mjs', 'settings.mjs', 'tripo-tools.mjs', 'update.mjs', 'client.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], {
       cwd: root,
       encoding: 'utf8',
@@ -291,6 +293,16 @@ check('primary buttons use theme contrast tokens', () => {
   assert.match(client, /\.tp-btn-primary\{[^}]*var\(--dsw-alias-button-primary-fill/)
   assert.match(client, /\.tp-btn-primary\{[^}]*var\(--dsw-alias-label-primary-foreground/)
   assert.doesNotMatch(client, /\.tp-btn-primary\{[^}]*#fff/i)
+})
+
+check('panel themes and settings are present', () => {
+  const client = read('client.js')
+  for (const theme of ['pink', 'white', 'black']) {
+    assert.match(client, new RegExp(`\\.tp-theme-${theme}\\{`))
+  }
+  assert.match(client, /settingsTitle/)
+  assert.match(client, /settingsFormat/)
+  assert.match(client, /blenderManual/)
 })
 
 console.log(`\n${checks} checks passed`)

@@ -14,6 +14,8 @@ const IMAGE_MIME = {
 }
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 const MCP_TIMEOUT_MS = 120_000
+const EXPORT_TIMEOUT_MS = 240_000
+const DOWNLOAD_FORMATS = ['glb', 'fbx', 'obj', 'stl', 'usdz', '3mf']
 
 function httpJson(port, body, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -90,7 +92,7 @@ async function callMcpTool(port, name, args) {
       params: {
         protocolVersion: '2025-06-18',
         capabilities: {},
-        clientInfo: { name: 'dsh-tripo-tools', version: '1.1.0' },
+        clientInfo: { name: 'dsh-tripo-tools', version: '1.3.0' },
       },
     },
     MCP_TIMEOUT_MS,
@@ -195,7 +197,78 @@ function jsonOutput(description) {
   }
 }
 
-export function createTripoTools({ port, workspace, logger = console }) {
+function modelUrlFromAsset(value) {
+  return value?.model_url || value?.asset?.model_url || value?.model?.model_url || null
+}
+
+function taskFrom(value) {
+  return value?.task && typeof value.task === 'object' ? value.task : value && typeof value === 'object' ? value : {}
+}
+
+function taskIdFrom(task) {
+  return task?.task_id || task?.taskId || task?.id || null
+}
+
+function exportIdFrom(task) {
+  return task?.export_id || task?.exportId || task?.result?.export_id || null
+}
+
+function formatFromUrl(url) {
+  try {
+    const extension = path.extname(new URL(url).pathname).toLowerCase().replace(/^\./, '')
+    return DOWNLOAD_FORMATS.includes(extension) ? extension : ''
+  } catch {
+    return ''
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function exportDownloadUrl(port, modelId, format, name) {
+  const call = {
+    source_model_id: modelId,
+    format,
+    idempotency_key: `dsh-download-${crypto.randomUUID()}`,
+  }
+  if (name) call.name = String(name).replace(/\.[^./\\]+$/, '').slice(0, 240)
+  if (format === 'fbx') {
+    call.fbx_preset = 'blender'
+    call.texture_packaging = 'embedded'
+  } else if (format === 'obj') {
+    // A textured OBJ needs a texture package; it downloads as a zip.
+    call.texture_packaging = 'zip'
+  }
+  let task = taskFrom(await callMcpTool(port, 'tripo_export_model', call))
+  let taskId = taskIdFrom(task)
+  const deadline = Date.now() + EXPORT_TIMEOUT_MS
+  while (taskId) {
+    const status = String(task.status || '').toLowerCase()
+    if (['success', 'succeeded', 'completed', 'done'].includes(status)) break
+    if (['failed', 'cancelled', 'canceled', 'expired', 'error'].includes(status)) {
+      throw new Error(`Tripo export ${status}: ${task.error || task.message || task.id || taskId}`)
+    }
+    if (Date.now() > deadline) throw new Error('Tripo export timed out; the export task is still pending')
+    await sleep(3_000)
+    task = taskFrom(await callMcpTool(port, 'tripo_get_model_task', { task_id: taskId }))
+    taskId = taskIdFrom(task) || taskId
+  }
+  const exportId = exportIdFrom(task)
+  if (!exportId) throw new Error('Tripo export succeeded without an export_id')
+  const exported = await callMcpTool(port, 'tripo_get_model_export', { export_id: exportId })
+  const downloadUrl =
+    exported?.download_url ||
+    exported?.export?.download_url ||
+    exported?.asset?.download_url ||
+    exported?.file?.download_url
+  if (typeof downloadUrl !== 'string' || !downloadUrl) {
+    throw new Error('Tripo export has no download_url')
+  }
+  return { exportId, downloadUrl, taskId: taskIdFrom(task) || null }
+}
+
+export function createTripoTools({ port, workspace, getPreferredFormat = () => 'glb', logger = console }) {
   const workspaceTools = {
     name: 'tripo_workspace_list',
     description: 'List model and image files in the shared 3D workspace. Use the returned absolute paths with Blender or other local MCP tools.',
@@ -210,7 +283,7 @@ export function createTripoTools({ port, workspace, logger = console }) {
 
   const saveTool = {
     name: 'tripo_save_to_workspace',
-    description: 'Download an http(s) URL, such as a Tripo model_url or image URL, into the shared 3D workspace and return its absolute path. Use this to keep generated models for Blender and other MCPs.',
+    description: 'Download an http(s) URL, such as a Tripo model_url or image URL, into the shared 3D workspace and return its absolute path. For completed Tripo models, prefer tripo_download_model so the user\'s preferred format is applied; this tool saves the URL as-is.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -336,7 +409,83 @@ export function createTripoTools({ port, workspace, logger = console }) {
     },
   }
 
-  return [uploadTool, generateTool, workspaceTools, saveTool]
+  const downloadTool = {
+    name: 'tripo_download_model',
+    description: 'Download a completed Tripo model into the shared 3D workspace using the user\'s preferred format. If the native model_url already matches, it saves that file; otherwise it submits tripo_export_model (which may require plan quota), polls, and saves the export. On export failure it falls back to the native format unless fallback=false. Use after a model task reaches success.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        model_id: { type: 'string', description: 'Owned personal Studio model UUID from a successful model task or tripo_list_model_assets.' },
+        format: { type: 'string', enum: DOWNLOAD_FORMATS, description: 'Optional one-off format; defaults to the preferred download format in Studio settings.' },
+        name: { type: 'string', description: 'Optional file name stem; the final extension follows the actual native or exported file.' },
+        fallback: { type: 'boolean', description: 'Fall back to the native format when export fails (default true).' },
+      },
+      required: ['model_id'],
+    },
+    output: jsonOutput('The saved file, requested and native formats, whether an export was used, and any fallback warning.'),
+    timeoutMs: 300_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      const input = requireObject(args)
+      if (typeof input.model_id !== 'string' || !input.model_id.trim()) {
+        throw new Error('model_id 必须是非空字符串 / model_id must be a non-empty string')
+      }
+      const format = optionalString(input, 'format') || getPreferredFormat()
+      if (!DOWNLOAD_FORMATS.includes(format)) {
+        throw new Error(`不支持的下载格式 / Unsupported download format: ${format}`)
+      }
+      const modelId = input.model_id.trim()
+      const requestedName = optionalString(input, 'name')
+      const name = requestedName
+        ? requestedName
+            .replace(/\.[^./\\]+$/, '')
+            .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+            .trim() || undefined
+        : undefined
+      const fallback = input.fallback !== false
+      const asset = await callMcpTool(port, 'tripo_get_model_asset', { model_id: modelId })
+      const nativeUrl = modelUrlFromAsset(asset)
+      if (!nativeUrl) throw new Error('Tripo model asset has no model_url')
+      const nativeFormat = formatFromUrl(nativeUrl)
+      if (nativeFormat === format) {
+        const file = await workspace.saveUrl(nativeUrl, name)
+        return { model_id: modelId, requested_format: format, native_format: nativeFormat, exported: false, file }
+      }
+      try {
+        const exported = await exportDownloadUrl(port, modelId, format, name)
+        const file = await workspace.saveUrl(exported.downloadUrl, name)
+        return {
+          model_id: modelId,
+          requested_format: format,
+          native_format: nativeFormat || null,
+          exported: true,
+          export_id: exported.exportId,
+          task_id: exported.taskId,
+          file,
+        }
+      } catch (error) {
+        if (!fallback) throw error
+        let fallbackUrl = nativeUrl
+        try {
+          const fresh = await callMcpTool(port, 'tripo_get_model_asset', { model_id: modelId })
+          fallbackUrl = modelUrlFromAsset(fresh) || fallbackUrl
+        } catch {}
+        const file = await workspace.saveUrl(fallbackUrl, name)
+        return {
+          model_id: modelId,
+          requested_format: format,
+          native_format: nativeFormat || null,
+          exported: false,
+          fallback: true,
+          warning: `导出 ${format} 失败，已保存原生格式 / Export to ${format} failed; saved the native file instead: ${error.message}`,
+          file,
+        }
+      }
+    },
+  }
+
+  return [uploadTool, generateTool, workspaceTools, saveTool, downloadTool]
 }
 
 export function registerTripoTools(toolCtx, tools) {

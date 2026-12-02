@@ -149,6 +149,26 @@ window.__ModuleLoader__.load({
         workspaceUrlPlaceholder: "粘贴模型或图片的 http(s) URL",
         workspaceSaving: "保存中…",
         workspaceSaved: "已保存到工作区。",
+        settingsTitle: "设置",
+        settingsTheme: "外观主题",
+        themePink: "粉色",
+        themeWhite: "白色",
+        themeBlack: "黑色",
+        themeSystem: "跟随系统",
+        settingsFormat: "首选下载格式",
+        settingsFormatHint: "保存 Tripo 模型时优先使用该格式；需要转换时会提交导出任务，可能受套餐或导出配额限制。",
+        settingsSaved: "设置已保存。",
+        settingsSaveFailed: "保存设置失败",
+        blenderManual: "手动指定 blender.exe",
+        blenderManualPlaceholder: "C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe",
+        blenderManualHint: "自动检测不到时，粘贴 Blender 可执行文件的完整路径，保存后会立即读取版本并加入列表。",
+        blenderManualSave: "保存并检测",
+        blenderManualSaving: "检测中…",
+        blenderManualSaved: "已保存手动 Blender 路径。",
+        blenderManualCleared: "已清除手动 Blender 路径。",
+        blenderManualInvalid: "手动 Blender 路径无效",
+        blenderManualSource: "手动",
+        blenderManualClear: "清除手动路径",
         workspaceUpdated: "工作区已更新。",
         workspacePickUnavailable: "当前界面不支持目录选择，请手动输入路径。",
         workspaceInputPlaceholder: "C:\\Users\\me\\Documents\\DSH 3D Workspace",
@@ -411,6 +431,26 @@ window.__ModuleLoader__.load({
         workspaceUrlPlaceholder: "Paste an http(s) model or image URL",
         workspaceSaving: "Saving…",
         workspaceSaved: "Saved to the workspace.",
+        settingsTitle: "Settings",
+        settingsTheme: "Appearance",
+        themePink: "Pink",
+        themeWhite: "White",
+        themeBlack: "Black",
+        themeSystem: "Follow system",
+        settingsFormat: "Preferred download format",
+        settingsFormatHint: "When saving a Tripo model, use this format first. Converting may submit an export task and may be limited by plan or export quota.",
+        settingsSaved: "Settings saved.",
+        settingsSaveFailed: "Could not save settings",
+        blenderManual: "Specify blender.exe manually",
+        blenderManualPlaceholder: "C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe",
+        blenderManualHint: "If automatic detection misses Blender, paste the full executable path. It is read immediately and added to the version list.",
+        blenderManualSave: "Save and detect",
+        blenderManualSaving: "Detecting…",
+        blenderManualSaved: "Manual Blender path saved.",
+        blenderManualCleared: "Manual Blender path cleared.",
+        blenderManualInvalid: "Invalid manual Blender path",
+        blenderManualSource: "manual",
+        blenderManualClear: "Clear manual path",
         workspaceUpdated: "Workspace updated.",
         workspacePickUnavailable: "This UI cannot open a directory picker; enter the path manually.",
         workspaceInputPlaceholder: "C:\\Users\\me\\Documents\\DSH 3D Workspace",
@@ -931,6 +971,13 @@ window.__ModuleLoader__.load({
       return normalize(left) !== "" && normalize(left) === normalize(right);
     }
 
+    function themeLabel(t, value) {
+      if (value === "pink") return t.themePink;
+      if (value === "white") return t.themeWhite;
+      if (value === "black") return t.themeBlack;
+      return t.themeSystem;
+    }
+
     function mcpLabel(t, state) {
       return (t.mcpStates && t.mcpStates[state]) || state || t.notAvailable;
     }
@@ -1173,6 +1220,12 @@ window.__ModuleLoader__.load({
       var snapshot = status.snapshot;
       var data = snapshot.data;
       var health = overall(data, t, lang);
+      var effectiveTheme = themeSetting === "system" ? (systemDark ? "black" : "white") : themeSetting;
+      var rootThemeClass = "tp-theme-" + effectiveTheme;
+      var rootClass = "tp-root " + rootThemeClass;
+      var themeSummary =
+        themeLabel(t, themeSetting) +
+        (themeSetting === "system" ? " · " + (systemDark ? t.themeBlack : t.themeWhite) : "");
       var workspaceState = useWorkspace(ctx);
       var workspaceSnapshot = workspaceState.snapshot;
       var workspaceData = workspaceSnapshot.data;
@@ -1238,6 +1291,30 @@ window.__ModuleLoader__.load({
       var workspaceUrlState = React.useState("");
       var workspaceUrl = workspaceUrlState[0];
       var setWorkspaceUrl = workspaceUrlState[1];
+
+      var themeInit = "system";
+      try {
+        var storedTheme = window.localStorage.getItem("dsh-3d-theme");
+        if (storedTheme === "pink" || storedTheme === "white" || storedTheme === "black" || storedTheme === "system") {
+          themeInit = storedTheme;
+        }
+      } catch {}
+      var themeSettingState = React.useState(themeInit);
+      var themeSetting = themeSettingState[0];
+      var setThemeSetting = themeSettingState[1];
+      var preferredFormatState = React.useState("glb");
+      var preferredFormat = preferredFormatState[0];
+      var setPreferredFormat = preferredFormatState[1];
+      var systemDarkState = React.useState(false);
+      var systemDark = systemDarkState[0];
+      var setSystemDark = systemDarkState[1];
+      var settingsBusyState = React.useState(false);
+      var settingsBusy = settingsBusyState[0];
+      var setSettingsBusy = settingsBusyState[1];
+      var blenderPathDraftState = React.useState("");
+      var blenderPathDraft = blenderPathDraftState[0];
+      var setBlenderPathDraft = blenderPathDraftState[1];
+      var settingsSeededRef = React.useRef(false);
 
       var updateConfirmState = React.useState(false);
       var updateConfirm = updateConfirmState[0];
@@ -1359,6 +1436,43 @@ window.__ModuleLoader__.load({
             }
           }
           if (!proxyTouched.current) setProxyDraft(value);
+        },
+        [data],
+      );
+
+      React.useEffect(
+        function () {
+          if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+          var query = window.matchMedia("(prefers-color-scheme: dark)");
+          var update = function () {
+            setSystemDark(query.matches === true);
+          };
+          update();
+          if (typeof query.addEventListener === "function") {
+            query.addEventListener("change", update);
+            return function () {
+              query.removeEventListener("change", update);
+            };
+          }
+          if (typeof query.addListener === "function") {
+            query.addListener(update);
+            return function () {
+              query.removeListener(update);
+            };
+          }
+          return undefined;
+        },
+        [],
+      );
+
+      React.useEffect(
+        function () {
+          if (!data || !data.settings || settingsSeededRef.current) return;
+          settingsSeededRef.current = true;
+          var saved = data.settings;
+          if (typeof saved.theme === "string") setThemeSetting(saved.theme);
+          if (typeof saved.preferredFormat === "string") setPreferredFormat(saved.preferredFormat);
+          setBlenderPathDraft(typeof saved.blenderPath === "string" ? saved.blenderPath : "");
         },
         [data],
       );
@@ -1960,6 +2074,87 @@ window.__ModuleLoader__.load({
         });
       }
 
+      function persistStudioSettings(patch) {
+        if (settingsBusy) return Promise.resolve(null);
+        setSettingsBusy(true);
+        setNotice(null);
+        return postJson("/studio/settings", patch)
+          .then(function (result) {
+            if (result && result.settings) {
+              if (typeof result.settings.theme === "string") setThemeSetting(result.settings.theme);
+              if (typeof result.settings.preferredFormat === "string") setPreferredFormat(result.settings.preferredFormat);
+            }
+            setNotice({ kind: "success", text: t.settingsSaved });
+            status.refresh();
+            return result;
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: t.settingsSaveFailed + ": " + error.message });
+            status.refresh();
+            return null;
+          })
+          .finally(function () {
+            setSettingsBusy(false);
+          });
+      }
+
+      function changeTheme(value) {
+        setThemeSetting(value);
+        try {
+          window.localStorage.setItem("dsh-3d-theme", value);
+        } catch {}
+        persistStudioSettings({ theme: value }).then(function (result) {
+          if (!result) {
+            var savedTheme = data && data.settings ? data.settings.theme : "system";
+            setThemeSetting(savedTheme || "system");
+            try {
+              window.localStorage.setItem("dsh-3d-theme", savedTheme || "system");
+            } catch {}
+          }
+        });
+      }
+
+      function changeFormat(value) {
+        setPreferredFormat(value);
+        persistStudioSettings({ preferredFormat: value }).then(function (result) {
+          if (!result) {
+            var savedFormat = data && data.settings ? data.settings.preferredFormat : "glb";
+            setPreferredFormat(savedFormat || "glb");
+          }
+        });
+      }
+
+      function saveBlenderPath(clear) {
+        var value = clear ? "" : blenderPathDraft.trim();
+        if (!clear && !value) {
+          setNotice({ kind: "error", text: t.blenderManualInvalid });
+          return;
+        }
+        if (blenderBusyRef.current) return;
+        blenderBusyRef.current = true;
+        setBlenderBusy("path");
+        setNotice(null);
+        postJson("/blender/path", { path: value })
+          .then(function (result) {
+            if (result.settings && typeof result.settings.blenderPath === "string") {
+              setBlenderPathDraft(result.settings.blenderPath);
+            }
+            var text = clear
+              ? t.blenderManualCleared
+              : t.blenderManualSaved + (result.version ? " v" + result.version.version : "");
+            setNotice({ kind: "success", text: text });
+            blenderState.refresh(true);
+            status.refresh();
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: t.blenderManualInvalid + ": " + error.message });
+          })
+          .finally(function () {
+            blenderBusyRef.current = false;
+            setBlenderBusy(null);
+          });
+      }
+
       var config = (data && data.config) || {};
       var bridge = (data && data.bridge) || {};
       var auth = (data && data.auth) || {};
@@ -2109,7 +2304,7 @@ window.__ModuleLoader__.load({
       if (!data) {
         return h(
           "main",
-          { className: "tp-root", "aria-busy": snapshot.phase === "loading" ? "true" : "false" },
+          { className: rootClass, "aria-busy": snapshot.phase === "loading" ? "true" : "false" },
           h("style", null, STYLE),
           header,
           noticeBar,
@@ -2602,6 +2797,114 @@ window.__ModuleLoader__.load({
         h("p", { className: "tp-hint" }, bridgeOnline ? t.proxyHint : t.proxyDisabled),
       );
 
+      var settingsCard = h(
+        Card,
+        { title: t.settingsTitle, aside: themeSummary, wide: true },
+        h(
+          "div",
+          { className: "tp-settingsGrid" },
+          h(
+            "div",
+            { className: "tp-settingsBlock" },
+            h("div", { className: "tp-fieldLabel" }, t.settingsTheme),
+            h(
+              "div",
+              { className: "tp-themeChoices" },
+              ["pink", "white", "black", "system"].map(function (value) {
+                return h(
+                  "button",
+                  {
+                    key: value,
+                    type: "button",
+                    className: "tp-themeChoice" + (themeSetting === value ? " is-active" : ""),
+                    "aria-pressed": themeSetting === value,
+                    disabled: settingsBusy,
+                    onClick: function () {
+                      changeTheme(value);
+                    },
+                  },
+                  h("span", { className: "tp-themeSwatch is-" + value, "aria-hidden": "true" }),
+                  h("span", null, themeLabel(t, value)),
+                );
+              }),
+            ),
+          ),
+          h(
+            "div",
+            { className: "tp-settingsBlock" },
+            h(
+              "label",
+              { className: "tp-fieldLabel" },
+              h("span", null, t.settingsFormat),
+              h(
+                "select",
+                {
+                  className: "tp-select",
+                  value: preferredFormat,
+                  disabled: settingsBusy,
+                  onChange: function (event) {
+                    changeFormat(event.target.value);
+                  },
+                },
+                ["glb", "fbx", "obj", "stl", "usdz", "3mf"].map(function (value) {
+                  return h("option", { key: value, value: value }, value.toUpperCase());
+                }),
+              ),
+            ),
+            h("p", { className: "tp-hint" }, t.settingsFormatHint),
+          ),
+        ),
+      );
+
+      var manualBlenderPath = (data && data.settings && data.settings.blenderPath) || "";
+      var manualBlender = h(
+        "div",
+        { className: "tp-manualBlender" },
+        h("label", { className: "tp-fieldLabel" }, t.blenderManual),
+        h(
+          "div",
+          { className: "tp-pathRow" },
+          h("input", {
+            className: "tp-input",
+            value: blenderPathDraft,
+            placeholder: t.blenderManualPlaceholder,
+            spellCheck: false,
+            autoComplete: "off",
+            disabled: Boolean(blenderBusy),
+            onChange: function (event) {
+              setBlenderPathDraft(event.target.value);
+            },
+            onKeyDown: function (event) {
+              if (event.key === "Enter" && !blenderBusy) saveBlenderPath(false);
+            },
+          }),
+          h(
+            Button,
+            {
+              onClick: function () {
+                saveBlenderPath(false);
+              },
+              disabled: Boolean(blenderBusy) || !blenderPathDraft.trim(),
+              icon: h(Glyph, { name: "check", size: 14 }),
+            },
+            blenderBusy === "path" ? t.blenderManualSaving : t.blenderManualSave,
+          ),
+          manualBlenderPath
+            ? h(
+                Button,
+                {
+                  onClick: function () {
+                    saveBlenderPath(true);
+                  },
+                  disabled: Boolean(blenderBusy),
+                },
+                t.blenderManualClear,
+              )
+            : null,
+        ),
+        h("p", { className: "tp-hint" }, t.blenderManualHint),
+      );
+
       var blenderCard = h(
         Card,
         {
@@ -2666,7 +2969,14 @@ window.__ModuleLoader__.load({
                             },
                           },
                           blenderVersions.map(function (entry) {
-                            return h("option", { key: entry.id, value: entry.id }, entry.version + " · " + entry.executable);
+                            return h(
+                              "option",
+                              { key: entry.id, value: entry.id },
+                              entry.version +
+                                " · " +
+                                entry.executable +
+                                (entry.source === "manual" ? " · " + t.blenderManualSource : ""),
+                            );
                           }),
                         ),
                       ),
@@ -2791,6 +3101,7 @@ window.__ModuleLoader__.load({
                     h("p", { className: "tp-hint" }, blenderSaved.needsRestart ? t.blenderRestartHint : t.blenderStartHint),
                     h("p", { className: "tp-hint" }, t.blenderToolsHint),
                   ),
+              manualBlender,
             ),
       );
 
@@ -3063,7 +3374,7 @@ window.__ModuleLoader__.load({
 
       return h(
         "main",
-        { className: "tp-root" },
+        { className: rootClass },
         h("style", null, STYLE),
         header,
         noticeBar,
@@ -3078,6 +3389,7 @@ window.__ModuleLoader__.load({
           bridgeCard,
           authCard,
           proxyCard,
+          settingsCard,
           blenderCard,
           workspaceCard,
           probeCard,
@@ -3175,7 +3487,7 @@ window.__ModuleLoader__.load({
     /* ── styles ─────────────────────────────────────────────────────────── */
 
     var STYLE = [
-      ".tp-root{height:100%;overflow:auto;box-sizing:border-box;padding:22px 30px 64px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}",
+      ".tp-root{height:100%;overflow:auto;box-sizing:border-box;padding:22px 30px 64px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base)}",
       ".tp-head{display:flex;gap:18px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}",
       ".tp-headMain{min-width:280px;flex:1}",
       ".tp-titleRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}",
@@ -3253,6 +3565,20 @@ window.__ModuleLoader__.load({
       ".tp-workspaceFile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:5px 2px;border-bottom:1px dashed var(--dsw-alias-border-l1);font-size:11.5px}",
       ".tp-workspaceFileName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:11px}",
       ".tp-workspaceMeta{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:10.5px}",
+      ".tp-settingsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}",
+      ".tp-settingsBlock{min-width:0}",
+      ".tp-themeChoices{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}",
+      ".tp-themeChoice{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;border-radius:8px;padding:5px 9px;cursor:pointer}",
+      ".tp-themeChoice:hover{border-color:var(--dsw-alias-border-l2)}",
+      ".tp-themeChoice.is-active{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}",
+      ".tp-themeChoice:disabled{opacity:.55;cursor:not-allowed}",
+      ".tp-themeSwatch{width:12px;height:12px;border-radius:50%;border:1px solid var(--dsw-alias-border-l2);flex:none}",
+      ".tp-themeSwatch.is-pink{background:#f7b6cf}",
+      ".tp-themeSwatch.is-white{background:#ffffff}",
+      ".tp-themeSwatch.is-black{background:#111318}",
+      ".tp-themeSwatch.is-system{background:linear-gradient(135deg,#ffffff 0 50%,#111318 50% 100%)}",
+      ".tp-manualBlender{margin-top:14px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}",
+      ".tp-pathRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}",
       ".tp-input{flex:1;min-width:180px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;font-size:12px;border-radius:8px;padding:6px 10px;outline:none}",
       ".tp-input:focus{border-color:var(--dsw-alias-brand-primary)}",
       ".tp-hint{margin:8px 0 0;font-size:11.5px;color:var(--dsw-alias-label-secondary);line-height:1.6}",
@@ -3274,12 +3600,15 @@ window.__ModuleLoader__.load({
       ".tp-modalText{font-size:12.5px;line-height:1.65;color:var(--dsw-alias-label-secondary);margin:0 0 10px}",
       ".tp-modalLink{display:inline-block;font-size:12px;color:var(--dsw-alias-brand-primary);text-decoration:none;margin-bottom:14px}",
       ".tp-modalActions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}",
+      ".tp-theme-pink{color-scheme:light;--dsw-alias-bg-base:#fff5f8;--dsw-alias-bg-layer-1:#fffafd;--dsw-alias-bg-layer-2:#ffeaf2;--dsw-alias-bg-overlay:#fffafd;--dsw-alias-border-l1:#f0c7d7;--dsw-alias-border-l2:#dda6bd;--dsw-alias-brand-primary:#b31557;--dsw-alias-label-primary:#38121f;--dsw-alias-label-secondary:#7d4558;--dsw-alias-label-tertiary:#9a6878;--dsw-alias-state-success-primary:#1f7a4d;--dsw-alias-state-error-primary:#b3122e;--dsw-alias-state-warn-primary:#9a6300;--dsw-alias-state-idle-primary:#7d4558;--dsw-alias-button-primary-fill:#b31557;--dsw-alias-button-primary-hover:#97104a;--dsw-alias-label-primary-foreground:#ffffff}",
+      ".tp-theme-white{color-scheme:light;--dsw-alias-bg-base:#ffffff;--dsw-alias-bg-layer-1:#ffffff;--dsw-alias-bg-layer-2:#f3f5f8;--dsw-alias-bg-overlay:#ffffff;--dsw-alias-border-l1:#e2e5ea;--dsw-alias-border-l2:#cbd1da;--dsw-alias-brand-primary:#111318;--dsw-alias-label-primary:#111318;--dsw-alias-label-secondary:#59606b;--dsw-alias-label-tertiary:#7b838f;--dsw-alias-state-success-primary:#1f7a4d;--dsw-alias-state-error-primary:#b3122e;--dsw-alias-state-warn-primary:#946200;--dsw-alias-state-idle-primary:#7b838f;--dsw-alias-button-primary-fill:#111318;--dsw-alias-button-primary-hover:#2b3038;--dsw-alias-label-primary-foreground:#ffffff}",
+      ".tp-theme-black{color-scheme:dark;--dsw-alias-bg-base:#08090c;--dsw-alias-bg-layer-1:#101218;--dsw-alias-bg-layer-2:#171a21;--dsw-alias-bg-overlay:#12151b;--dsw-alias-border-l1:#292e38;--dsw-alias-border-l2:#3b4250;--dsw-alias-brand-primary:#f5f6f8;--dsw-alias-label-primary:#f5f6f8;--dsw-alias-label-secondary:#a6adb9;--dsw-alias-label-tertiary:#7e8694;--dsw-alias-state-success-primary:#5dd39e;--dsw-alias-state-error-primary:#ff7474;--dsw-alias-state-warn-primary:#ffbf5c;--dsw-alias-state-idle-primary:#a6adb9;--dsw-alias-button-primary-fill:#f5f6f8;--dsw-alias-button-primary-hover:#dfe3e9;--dsw-alias-label-primary-foreground:#08090c}",
       ".tp-loading{display:flex;align-items:center;gap:9px;padding:30px 4px;color:var(--dsw-alias-label-secondary);font-size:12.5px}",
       ".tp-spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--dsw-alias-border-l1);border-top-color:var(--dsw-alias-brand-primary);animation:tpSpin .8s linear infinite}",
       "@keyframes tpSpin{to{transform:rotate(360deg)}}",
       ".tp-errorState{border:1px solid var(--dsw-alias-border-l1);border-left:3px solid var(--dsw-alias-state-error-primary);border-radius:12px;background:var(--dsw-alias-bg-layer-1);padding:18px}",
       ".tp-errorTitle{font-size:14px;font-weight:600;margin:0 0 6px}",
-      "@media (max-width:900px){.tp-grid{grid-template-columns:1fr}.tp-span2{grid-column:auto}.tp-metrics{grid-template-columns:1fr}.tp-root{padding:16px 16px 48px}}",
+      "@media (max-width:900px){.tp-grid{grid-template-columns:1fr}.tp-span2{grid-column:auto}.tp-metrics{grid-template-columns:1fr}.tp-settingsGrid{grid-template-columns:1fr}.tp-root{padding:16px 16px 48px}}",
       "@media (max-width:560px){.tp-kv{grid-template-columns:82px minmax(0,1fr)}.tp-banner{flex-wrap:wrap}.tp-bannerActions{width:100%}}",
     ].join("");
 
