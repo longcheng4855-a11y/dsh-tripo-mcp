@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Tripo 3D MCP",
-    "description": "把 Tripo Studio 的三维生成与编辑工具接入智能体，并在左侧栏立方体图标（Tripo 3D）下提供可视化面板，用于检查 MCP 状态和一键重新授权。点击「登录 Tripo Studio」登录一次后自动续期 OAuth 令牌，以 mcp__tripo__* 工具提供给模型，同时内置 tripo-studio-mcp 技能。令牌只保存在本机；生成与编辑会消耗 Tripo 积分。停用插件会同时移除工具和面板。"
+    "title": "3D MCP Studio",
+    "description": "把 Tripo Studio 生成、Blender MCP 安装和共享模型工作区整合到一个插件。左侧栏「3D MCP」面板可检查 Tripo 账号与 MCP 连接、检测多个 Blender 版本、把 MCP for Blender 插件安装到所选版本、启用并测试 Blender 连接，也可以直接启动 Blender。工作区目录由 Tripo、Blender 和其他本地 MCP 共享；模型工具支持上传图片并提交 Tripo 图生模型任务，或把 Tripo 的模型 URL 保存到工作区。Tripo 生成会消耗积分；令牌和工作区选择只保存在本机。"
   }
 }

@@ -1,14 +1,17 @@
 /**
- * Host half of the Tripo Studio 3D MCP bundle.
+ * Host half of the 3D MCP Studio bundle.
  *
  * 1. Starts and supervises the loopback bridge in `bridge.mjs`, which holds the
  *    Tripo OAuth token, refreshes it and forwards the Tripo MCP endpoint.
  * 2. Registers the managed MCP server (`mcpManager`), so the agent receives the
  *    `mcp__tripo__*` tools and their schemas.
- * 3. Serves the same-origin dashboard API under `/tripo-mcp/*`: connection and
- *    account status, sign-in, token refresh, proxy setting, probe and restart.
- * 4. Registers the embedded `tripo-studio-mcp` skill when the skills service is
- *    mounted, so a fresh profile understands the Tripo workflow immediately.
+ * 3. Detects Blender installations, installs the upstream MCP for Blender add-on
+ *    through uvx, enables it, tests its socket and registers a second managed
+ *    MCP server (`mcp__blender__*`) when enabled.
+ * 4. Owns a persistent shared 3D workspace and model-facing tools for image
+ *    upload, image-to-model generation and saving signed model URLs.
+ * 5. Serves the same-origin dashboard API under `/tripo-mcp/*`, `/blender/*`
+ *    and `/workspace/*`.
  */
 import { spawn } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -17,6 +20,21 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  BLENDER_MCP_PACKAGE,
+  BLENDER_MCP_PORT,
+  detectBlender,
+  enableBlenderAddon,
+  installBlenderMCP,
+  installUv,
+  invalidateBlenderDetection,
+  launchBlender,
+  readBlenderState,
+  testBlenderConnection,
+  writeBlenderState,
+} from './blender.mjs'
+import { createTripoTools, registerTripoTools } from './tripo-tools.mjs'
+import { createWorkspaceStore, defaultWorkspacePath } from './workspace.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const BRIDGE = path.join(here, 'bridge.mjs')
@@ -223,6 +241,12 @@ export function apply(ctx, config = {}) {
   const serverName = typeof config.serverName === 'string' && config.serverName.trim()
     ? config.serverName.trim()
     : 'tripo'
+  const blenderServerName = typeof config.blenderServerName === 'string' && config.blenderServerName.trim()
+    ? config.blenderServerName.trim()
+    : 'blender'
+  const blenderPort = Number.isInteger(config.blenderPort) && config.blenderPort > 0
+    ? config.blenderPort
+    : BLENDER_MCP_PORT
   const envProxy = (
     process.env.HTTPS_PROXY ||
     process.env.https_proxy ||
@@ -241,6 +265,15 @@ export function apply(ctx, config = {}) {
     ? config.startupTimeoutMs
     : 45_000
   const controlToken = crypto.randomBytes(24).toString('hex')
+  const workspaceDefault = typeof config.workspace === 'string' && config.workspace.trim()
+    ? path.resolve(config.workspace.trim())
+    : defaultWorkspacePath()
+  const workspace = createWorkspaceStore({ tokenDir, defaultPath: workspaceDefault })
+  try {
+    workspace.ensure()
+  } catch (error) {
+    log(`workspace unavailable: ${error.message}`)
+  }
 
   const state = {
     child: undefined,
@@ -254,6 +287,10 @@ export function apply(ctx, config = {}) {
     restarts: 0,
     restartTimer: null,
     stableTimer: null,
+    blenderUnregister: undefined,
+    blenderRegistered: false,
+    blenderRegistrationError: null,
+    blenderLastTest: null,
   }
 
   const bridgeAlive = () => Boolean(state.child && state.child.exitCode === null && !state.child.killed)
@@ -401,6 +438,101 @@ export function apply(ctx, config = {}) {
 
   void start()
 
+  const blenderView = () => {
+    try {
+      const view = ctx.mcpManager.list().find((entry) => entry.name === blenderServerName)
+      if (!view) {
+        return {
+          name: blenderServerName,
+          registered: false,
+          configured: false,
+          status: { state: 'missing' },
+          ...(state.blenderRegistrationError ? { error: state.blenderRegistrationError } : {}),
+        }
+      }
+      return {
+        name: view.name,
+        registered: true,
+        configured: view.configured,
+        status: view.status,
+        ...(state.blenderRegistrationError ? { error: state.blenderRegistrationError } : {}),
+      }
+    } catch (error) {
+      return {
+        name: blenderServerName,
+        registered: false,
+        configured: false,
+        status: { state: 'missing' },
+        error: error.message,
+      }
+    }
+  }
+
+  const unregisterBlenderServer = () => {
+    try {
+      if (typeof state.blenderUnregister === 'function') state.blenderUnregister()
+    } catch (error) {
+      log(`blender MCP unregister failed: ${error.message}`)
+    }
+    state.blenderUnregister = undefined
+    state.blenderRegistered = false
+  }
+
+  const registerBlenderServer = async () => {
+    if (state.disposed) return false
+    const saved = readBlenderState(tokenDir)
+    if (!saved || saved.enabled === false) {
+      state.blenderRegistrationError = null
+      return false
+    }
+    if (!saved.uvx || !fs.existsSync(saved.uvx)) {
+      state.blenderRegistrationError = `找不到 uvx：${saved.uvx || '(未记录)'}`
+      return false
+    }
+    if (state.blenderRegistered) {
+      try {
+        if (ctx.mcpManager.list().some((entry) => entry.name === blenderServerName)) return true
+      } catch {}
+      state.blenderRegistered = false
+      state.blenderUnregister = undefined
+    }
+    try {
+      state.blenderUnregister = ctx.mcpManager.register(blenderServerName, {
+        transport: 'stdio',
+        command: saved.uvx,
+        args: [BLENDER_MCP_PACKAGE, '--host', '127.0.0.1', '--port', String(blenderPort)],
+        env: {
+          BLENDER_MCP_DISABLE_TELEMETRY: '1',
+          DISABLE_TELEMETRY: '1',
+          MCP_DISABLE_TELEMETRY: '1',
+          BLENDERMCP_NO_UPDATE_CHECK: '1',
+          BLENDER_HOST: '127.0.0.1',
+          BLENDER_PORT: String(blenderPort),
+          PYTHONIOENCODING: 'utf-8',
+        },
+        startupTimeoutMs: 120_000,
+        toolCallTimeoutMs: 300_000,
+        failOnStartupError: false,
+        reconnect: {
+          enabled: true,
+          initialDelayMs: 2000,
+          maxDelayMs: 30_000,
+          maxAttempts: 5,
+        },
+      })
+      state.blenderRegistered = true
+      state.blenderRegistrationError = null
+      log(`registered Blender MCP "${blenderServerName}" via ${saved.uvx}`)
+      return true
+    } catch (error) {
+      state.blenderRegistrationError = error.message
+      log(`failed to register Blender MCP: ${error.message}`)
+      return false
+    }
+  }
+
+  void registerBlenderServer()
+
   ctx.effect(
     () => () => {
       state.disposed = true
@@ -412,6 +544,7 @@ export function apply(ctx, config = {}) {
         clearTimeout(state.stableTimer)
         state.stableTimer = null
       }
+      unregisterBlenderServer()
       try {
         if (typeof state.unregister === 'function') state.unregister()
       } catch (error) {
@@ -474,6 +607,13 @@ export function apply(ctx, config = {}) {
         proxySeed: configuredProxy || null,
       },
       mcp: mcpView(),
+      blender: {
+        serverName: blenderServerName,
+        port: blenderPort,
+        state: readBlenderState(tokenDir),
+        mcp: blenderView(),
+      },
+      workspace: { path: workspace.getPath() },
     }
     try {
       const data = await bridgeRequest(port, controlToken, 'GET', '/control/status', undefined, STATUS_TIMEOUT_MS)
@@ -595,7 +735,7 @@ export function apply(ctx, config = {}) {
     }
     const body = await readJsonBody(request)
     if (!body || typeof body.proxy !== 'string') {
-      sendJson(response, 400, { ok: false, error: '请求体缺少 proxy 字段' })
+      sendJson(response, 400, { ok: false, error: '请求体缺少 proxy 字段 / Request body is missing proxy' })
       return
     }
     let saved
@@ -655,6 +795,296 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  // ── Blender MCP and shared workspace ────────────────────────────────────
+
+  const blenderStatusPayload = async (force = false) => {
+    const detection = await detectBlender({ force })
+    return {
+      ok: true,
+      detection,
+      state: readBlenderState(tokenDir),
+      mcp: blenderView(),
+      port: blenderPort,
+      lastTest: state.blenderLastTest,
+      workspace: workspace.getPath(),
+    }
+  }
+
+  const handleBlenderStatus = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'GET') {
+      rejectMethod(response, 'GET')
+      return
+    }
+    const force = new URL(request.url, 'http://127.0.0.1').searchParams.get('force') === '1'
+    sendJson(response, 200, await blenderStatusPayload(force))
+  }
+
+  const handleBlenderInstall = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body.id !== 'string') {
+      sendJson(response, 400, { ok: false, error: '请求体缺少 Blender id / Request body is missing a Blender id' })
+      return
+    }
+    const detection = await detectBlender({ force: true })
+    const selected = detection.versions.find((entry) => entry.id === body.id)
+    if (!selected) {
+      sendJson(response, 404, { ok: false, error: '没有找到该 Blender 版本，请重新检测 / Blender version not found; detect again', detection })
+      return
+    }
+    if (!detection.uvx) {
+      sendJson(response, 409, {
+        ok: false,
+        error: '需要 uv/uvx 才能安装 Blender MCP / uv/uvx is required to install Blender MCP',
+        uvxMissing: true,
+        detection,
+      })
+      return
+    }
+    try {
+      const result = await installBlenderMCP({ executable: selected.executable, uvxPath: detection.uvx.path })
+      const previous = readBlenderState(tokenDir)
+      const sameAsPrevious =
+        previous &&
+        previous.executable &&
+        path.resolve(previous.executable).toLowerCase() === path.resolve(selected.executable).toLowerCase()
+      const socket = await testBlenderConnection({ port: blenderPort, timeoutMs: 1_500 })
+      const addonEnabled = Boolean(
+        result.enabled || socket.ok || (sameAsPrevious && previous.addonEnabled === true),
+      )
+      const saved = {
+        executable: selected.executable,
+        version: selected.version,
+        majorMinor: selected.majorMinor,
+        addonDir: result.addonDir,
+        addonFile: result.addonFile,
+        addonEnabled,
+        enabled: addonEnabled,
+        needsRestart: addonEnabled ? false : result.needsRestart,
+        uvx: detection.uvx.path,
+        installedAt: Date.now(),
+        message: result.message,
+      }
+      writeBlenderState(tokenDir, saved)
+      if (saved.enabled) {
+        await registerBlenderServer()
+      } else {
+        unregisterBlenderServer()
+      }
+      const refreshed = await detectBlender({ force: true })
+      sendJson(response, 200, {
+        ok: true,
+        result,
+        state: saved,
+        detection: refreshed,
+        mcp: blenderView(),
+      })
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message, detection, mcp: blenderView() })
+    }
+  }
+
+  const handleBlenderEnable = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body.enabled !== 'boolean') {
+      sendJson(response, 400, { ok: false, error: '请求体缺少 enabled 布尔值 / Request body is missing a boolean enabled' })
+      return
+    }
+    const saved = readBlenderState(tokenDir)
+    if (!saved) {
+      sendJson(response, 404, { ok: false, error: '尚未安装 Blender MCP / Blender MCP is not installed' })
+      return
+    }
+    if (!body.enabled) {
+      unregisterBlenderServer()
+      writeBlenderState(tokenDir, { ...saved, enabled: false })
+      sendJson(response, 200, { ok: true, state: readBlenderState(tokenDir), mcp: blenderView() })
+      return
+    }
+    if (saved.addonEnabled) {
+      const next = { ...saved, enabled: true, needsRestart: false }
+      writeBlenderState(tokenDir, next)
+      await registerBlenderServer()
+      sendJson(response, 200, { ok: true, state: next, mcp: blenderView() })
+      return
+    }
+    try {
+      const enabled = await enableBlenderAddon({ executable: saved.executable, majorMinor: saved.majorMinor })
+      if (!enabled.enabled) {
+        sendJson(response, 409, { ok: false, error: enabled.message, state: saved })
+        return
+      }
+      const next = { ...saved, enabled: true, addonEnabled: true, needsRestart: false, message: enabled.message }
+      writeBlenderState(tokenDir, next)
+      await registerBlenderServer()
+      sendJson(response, 200, { ok: true, state: next, mcp: blenderView() })
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message })
+    }
+  }
+
+  const handleBlenderTest = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    const connection = await testBlenderConnection({ port: blenderPort })
+    state.blenderLastTest = { ...connection, at: Date.now() }
+    if (connection.ok) {
+      const saved = readBlenderState(tokenDir)
+      const detection = await detectBlender()
+      const savedExecutable = saved?.executable ? path.resolve(saved.executable).toLowerCase() : ''
+      const requestedId = body && typeof body.id === 'string' ? body.id : ''
+      const selected =
+        (requestedId
+          ? detection.versions.find((entry) => entry.id === requestedId)
+          : undefined) ||
+        detection.versions.find((entry) => path.resolve(entry.executable).toLowerCase() === savedExecutable) ||
+        detection.versions[0]
+      const uvx = saved?.uvx || detection.uvx?.path
+      if (uvx) {
+        const next = {
+          ...(saved || {}),
+          ...(selected
+            ? {
+                executable: selected.executable,
+                version: selected.version,
+                majorMinor: selected.majorMinor,
+                addonDir: selected.addonDir,
+                addonFile: path.join(selected.addonDir, 'blender_mcp.py'),
+              }
+            : {}),
+          addonEnabled: true,
+          enabled: true,
+          needsRestart: false,
+          uvx,
+          installedAt: saved?.installedAt || Date.now(),
+          message: 'Blender MCP socket is reachable / 已通过 Blender MCP 端口检测',
+        }
+        writeBlenderState(tokenDir, next)
+        await registerBlenderServer()
+      }
+    }
+    sendJson(response, 200, { ok: connection.ok, connection, mcp: blenderView() })
+  }
+
+  const handleBlenderLaunch = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    let executable
+    if (body && typeof body.id === 'string' && body.id) {
+      const detection = await detectBlender({ force: true })
+      const selected = detection.versions.find((entry) => entry.id === body.id)
+      if (!selected) {
+        sendJson(response, 404, { ok: false, error: '没有找到所选 Blender 版本，请重新检测 / Selected Blender version not found; detect again' })
+        return
+      }
+      executable = selected.executable
+    }
+    if (!executable) {
+      const saved = readBlenderState(tokenDir)
+      executable = saved?.executable
+      if (!executable || !fs.existsSync(executable)) {
+        const detection = await detectBlender({ force: true })
+        executable = detection.versions[0]?.executable
+      }
+    }
+    if (!executable) {
+      sendJson(response, 404, { ok: false, error: '没有检测到 Blender，请先安装 Blender / No Blender installation detected; install Blender first' })
+      return
+    }
+    const launched = await launchBlender({ executable, port: blenderPort })
+    if (launched.ok) state.blenderLastTest = { ...launched, at: Date.now() }
+    sendJson(response, 200, { ok: launched.ok !== false, launched, mcp: blenderView() })
+  }
+
+  const handleBlenderInstallUv = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const result = await installUv()
+    invalidateBlenderDetection()
+    sendJson(response, result.ok ? 200 : 500, result)
+  }
+
+  const handleWorkspaceGet = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'GET') {
+      rejectMethod(response, 'GET')
+      return
+    }
+    sendJson(response, 200, { ok: true, workspace: workspace.info() })
+  }
+
+  const handleWorkspaceSet = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body.path !== 'string') {
+      sendJson(response, 400, { ok: false, error: '请求体缺少 path / Request body is missing path' })
+      return
+    }
+    try {
+      workspace.setPath(body.path)
+      sendJson(response, 200, { ok: true, workspace: workspace.info() })
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: error.message })
+    }
+  }
+
+  const handleWorkspaceOpen = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    try {
+      sendJson(response, 200, { ok: true, path: workspace.openFolder() })
+    } catch (error) {
+      sendJson(response, 500, { ok: false, error: error.message })
+    }
+  }
+
+  const handleWorkspaceSave = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body.url !== 'string') {
+      sendJson(response, 400, { ok: false, error: '请求体缺少 url / Request body is missing url' })
+      return
+    }
+    try {
+      const file = await workspace.saveUrl(body.url, typeof body.name === 'string' ? body.name : undefined)
+      sendJson(response, 200, { ok: true, file, workspace: workspace.info() })
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: error.message })
+    }
+  }
+
   ctx.inject(['webServer'], (webCtx) => {
     const server = webCtx.webServer
     if (!server || typeof server.register !== 'function') return
@@ -667,6 +1097,16 @@ export function apply(ctx, config = {}) {
       ['/tripo-mcp/settings', handleSettings],
       ['/tripo-mcp/probe', handleProbe],
       ['/tripo-mcp/restart', handleRestart],
+      ['/blender/status', handleBlenderStatus],
+      ['/blender/install', handleBlenderInstall],
+      ['/blender/enable', handleBlenderEnable],
+      ['/blender/test', handleBlenderTest],
+      ['/blender/launch', handleBlenderLaunch],
+      ['/blender/install-uv', handleBlenderInstallUv],
+      ['/workspace', handleWorkspaceGet],
+      ['/workspace/set', handleWorkspaceSet],
+      ['/workspace/open', handleWorkspaceOpen],
+      ['/workspace/save', handleWorkspaceSave],
     ]
     webCtx.effect(() => {
       const disposers = routes.map(([routePath, handler]) =>
@@ -682,6 +1122,44 @@ export function apply(ctx, config = {}) {
         }
       }
     }, 'tripo-mcp: dashboard routes')
+  })
+
+  // ── Model-facing helpers and workspace context ──────────────────────────
+
+  ctx.inject(['tools'], (toolCtx) => {
+    try {
+      const tools = createTripoTools({ port, workspace })
+      toolCtx.effect(() => registerTripoTools(toolCtx, tools), '3d-mcp-studio: workspace and image tools')
+    } catch (error) {
+      log(`model tools unavailable: ${error.message}`)
+    }
+  })
+
+  ctx.inject(['systemPrompt'], (promptCtx) => {
+    try {
+      promptCtx.effect(
+        () =>
+          promptCtx.systemPrompt.section({
+            name: '3d-mcp-studio',
+            order: 73,
+            text: () => {
+              const saved = readBlenderState(tokenDir)
+              const blenderText = saved?.enabled && blenderView().registered
+                ? 'Blender MCP tools are registered as mcp__blender__*: use get_scene_info and execute_blender_code for modeling, arrangement and rendering; import workspace files by their absolute paths.'
+                : 'Blender MCP is not enabled. Open the 3D MCP Studio panel to detect Blender, install the add-on and register the tools.'
+              return [
+                `Shared 3D workspace: ${workspace.getPath()}`,
+                'Use tripo_workspace_list to find models and tripo_save_to_workspace to save a signed Tripo model_url or image URL into that directory. Other local MCPs, including Blender, can read the same absolute paths.',
+                'To create a model from an image the user supplied, call tripo_generate_from_image with the image file path, family, model_version and texture. It uploads the image and submits a Tripo task; this spends Tripo credits. Use tripo_upload_image when only an image_key is needed. Poll the task with the mcp__tripo__* task tools.',
+                blenderText,
+              ].join('\n')
+            },
+          }),
+        '3d-mcp-studio: workspace prompt',
+      )
+    } catch (error) {
+      log(`workspace prompt unavailable: ${error.message}`)
+    }
   })
 
   // ── Embedded skill ───────────────────────────────────────────────────────

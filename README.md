@@ -1,96 +1,92 @@
-# Tripo 3D MCP · DeepSeek Harness 插件
+# 3D MCP Studio · Tripo + Blender + 共享模型工作区
 
-把 [Tripo Studio](https://www.tripo3d.ai/) 的三维生成与编辑能力接入 DeepSeek Harness，
-并提供一个**可视化状态面板**：检查本地桥接、MCP 连接、Tripo 账号和工具清单，
-一键重新授权、刷新令牌或重连。登录一次后自动续期，智能体即可直接调用
-`mcp__tripo__*` 工具生成、贴图、绑定、动画化和导出 3D 模型。
+一个 DeepSeek Harness 插件（bundle `dsh-tripo-mcp`），把三件事放在一个可视化面板里：
 
-> A DeepSeek Harness bundle that connects the Tripo Studio MCP server and adds a
-> dashboard for connection checks and one-click OAuth re-authorization.
+- **Tripo Studio**：OAuth 登录、MCP 状态、令牌续期、一键重新授权
+- **Blender MCP**：自动检测本机多个 Blender 版本，选择版本安装 MCP for Blender 插件，启用、启动、测试连接
+- **共享模型工作区**：Tripo、Blender 和其他本地 MCP 共同读写的持久化模型目录
 
-## 面板在哪里
+> A DeepSeek Harness bundle that combines Tripo Studio generation, Blender MCP
+> installation and modeling, and a persistent workspace shared by local MCPs.
 
-安装并启用后，左侧栏会出现一个**立方体图标**（提示文字 `Tripo 3D`），点击即可打开
-整页面板。面板包含：
+## 面板
 
-| 区域 | 内容 |
+安装并启用后，左侧栏出现立方体图标 **「3D MCP」**，点击打开整页面板：
+
+| 卡片 | 内容 |
 | --- | --- |
-| 顶部状态 | 已连接 / 需要授权 / 连接中 / 桥接离线，以及刷新、重新连接、重新授权按钮 |
-| 总览 | MCP 连接、Tripo 账号、本地桥接三张状态卡 |
-| MCP 连接 | 服务名、本地端点、传输方式、连接状态、工具数量、注册与配置状态、错误信息 |
-| Tripo 账号 | 登录状态、令牌到期时间与剩余时间、refresh token、OAuth scopes、令牌目录 |
-| 本地桥接 | 进程 PID、启动时间、端口、上游地址、当前代理及来源、授权回调地址 |
-| 授权流程 | 当前授权状态、回调地址、授权页面链接、取消授权、重新授权 |
-| 网络代理 | 查看生效代理，填写并保存 `http://`/`https://` 代理；留空表示直连 |
-| 工具探测 | 让 MCP 客户端真实连接一次 Tripo，列出服务器返回的工具名、数量与耗时 |
-| 最近操作 | 本次面板会话里的操作记录，便于排查失败原因 |
+| Tripo 账号 / MCP 连接 | 登录状态、令牌到期、scopes、MCP 工具数量、桥接进程、授权与代理 |
+| Blender MCP | 检测到的 Blender 版本、uvx 状态、插件安装/启用状态、MCP 注册状态、连接测试、启动 Blender |
+| 模型工作区 | 当前目录、模型文件列表、大小、修改时间、目录选择/打开、保存 URL |
+| 工具探测 / 最近操作 | Tripo 工具清单、耗时、错误，以及本次面板的操作记录 |
 
-面板每 4 秒自动刷新，所有状态都来自本机 `127.0.0.1` 上的 Host 路由；页面本身
-看不到 access token / refresh token。
+面板每 4 秒刷新 Tripo 状态；Blender 状态约 15 秒刷新（检测结果缓存 45 秒）；工作区约 12 秒刷新。
 
 ## 安装
 
-### 方式一：发布包 tgz（推荐）
+在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
-在 Harness 的**插件管理器 → 添加插件**输入框里，直接粘贴发布包地址：
-
-```
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.0.0/dsh-tripo-mcp-1.0.0.tgz
+```text
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.1.0/dsh-tripo-mcp-1.1.0.tgz
 ```
 
-这个 `.tgz` 就是标准的 npm 包（根目录带 `package.json`），安装后刷新页面即可。
-插件没有 npm 运行时依赖，不需要额外构建。不要在 DSH profile 目录里手动跑
-`npm install` / `pnpm add`，让插件管理器负责安装和启用。
-
-### 方式二：从源码目录安装
-
-在**插件管理器 → 添加插件**中选择本仓库目录（含 `package.json` 与
-`cordis.patch.yml`）。适合调试：修改 `client.js` 后需要刷新页面，修改 Host 侧
-`index.js` / `bridge.mjs` 后需要重启 Harness。
-
-### 升级
-
-用新版本的 tgz 地址重新安装即可；重启 Harness 后 Host 侧新代码生效。面板顶部会显示
-当前包版本，便于确认是否升级成功。
+安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
 
 ## 首次使用
 
-1. 打开左侧栏的立方体面板，等待「本地桥接」显示在线。
-2. 点击「登录 Tripo Studio」（或顶部的「重新授权」），浏览器会打开 Tripo 授权页。
-3. 在授权页确认账号；成功后面板会自动重连 MCP，并显示工具数量。
-4. 回到会话，让智能体生成或编辑 3D 模型即可。内置的 `tripo-studio-mcp` 技能会指导
-   模型如何使用这些工具（含积分、任务恢复和交付规则）。
+### 1. Tripo
 
-如果浏览器拦截了授权弹窗，面板里始终有一个「打开授权页面」链接可以继续。
+1. 打开左侧栏「3D MCP」面板。
+2. 点击「登录 Tripo Studio」，在浏览器完成 Tripo 授权。
+3. 授权成功后面板会自动重新发起 MCP 连接；智能体获得 `mcp__tripo__*` 工具。
+4. 令牌过期或 refresh token 失效时，点「重新授权」或「退出登录」后重新登录。
 
-## 工作原理
+### 2. Blender
 
-```
-DeepSeek Harness
-  └─ mcp__tripo__* 工具
-       └─ MCP Streamable HTTP
-            └─ 127.0.0.1:8791/mcp        ← 插件启动的本地桥接
-                 ├─ 读取/刷新 OAuth 令牌（本地令牌目录）
-                 └─ HTTPS（可走代理）→ https://msapi.tripo3d.ai/mcp
-```
+1. 先安装 Blender（[blender.org/download](https://www.blender.org/download/)），至少打开一次。
+2. 回到面板点「重新检测」；如果装了多个版本，会在下拉框中全部列出，自行选择目标版本。
+3. 点击「安装 MCP 到所选版本」。插件会通过 `uvx` 获取上游 `mcp-for-blender@2.4.1`，把 MCP for Blender 插件写入所选 Blender 的 `scripts/addons` 目录并尝试自动启用。
+4. 如果 Blender 正在运行，需要重启 Blender；然后在 3D 视图侧栏打开 **MCP for Blender**，点击 **Start MCP Server**（端口 9876）。
+5. 点击「测试连接」确认端口可达；点击「启动 Blender」可以由面板直接拉起所选 Blender。
+6. 启用后，智能体获得 `mcp__blender__*` 工具，例如 `get_scene_info`、`execute_blender_code`、`generate_3d`、`search_assets`、`import_asset`。可以用 `execute_blender_code` 执行任意 `bpy` 建模、布置、灯光、相机和渲染代码。
 
-Harness 自带的 MCP 客户端只支持普通 Streamable HTTP，不处理 OAuth，也不能使用系统
-代理；桥接补上这两件事：
+> 安装 Blender MCP 需要 `uv`/`uvx`。面板检测不到时会显示「安装 uv」按钮；Windows 上会从 astral.sh 官方 GitHub Release 下载 uv 到 `%USERPROFILE%\.local\bin`。你也可以自己安装 uv 后点「重新检测」。
 
-- **OAuth 授权码 + PKCE**：客户端 ID `studio-codex`，回调
-  `http://127.0.0.1:8765/callback`，scope 包含 `openid offline_access` 和
-  `asset:*` / `task:*`。令牌接近过期或上游返回 `401` 时自动用 refresh token 续期，
-  并重试一次。
-- **代理**：桥接按面板设置（优先）或插件配置（其次）使用 HTTP/HTTPS 代理；两者都为空
-  时直连。
-- **安全**：桥接只监听 `127.0.0.1`；控制 API 还要求一个每次启动随机生成的
-  `x-tripo-control` 令牌，并拒绝带 `Origin` 的跨站请求。令牌文件以请求 `0600`
-  权限的方式写入本地目录（Windows 上实际权限由该目录的 ACL 决定）。
+### 3. 工作区
+
+1. 在「模型工作区」卡片里点「浏览…」选择目录（不支持原生目录选择时可以直接输入路径），再点「应用」。
+2. 点「打开文件夹」可以在资源管理器中查看。
+3. 目录选择保存在 `tokenDir/workspace.json`，重启 Harness 后仍然生效。
+4. Tripo 模型、Blender 导出文件和其他 MCP 都读写同一目录，不需要额外的导入导出协议。
+
+默认工作区：
+
+- Windows：`%USERPROFILE%\Documents\DSH 3D Workspace`（没有 Documents 时用 `%USERPROFILE%\DSH 3D Workspace`）
+- macOS / Linux：`~/DSH 3D Workspace`
+
+## 用图片生成 3D 模型
+
+Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个宿主工具，把“本地文件 → 上传授权 → 签名 PUT → Tripo 任务”串起来：
+
+| 工具 | 作用 | 是否消耗积分 |
+| --- | --- | --- |
+| `tripo_upload_image` | 上传本地 PNG/JPEG/WebP（≤20 MiB），返回 `image_key`，供 `tripo_image_to_model` 使用 | 否 |
+| `tripo_generate_from_image` | 上传图片并直接提交 Tripo image-to-model 任务；返回 task 结果、`image_key` 和 `idempotency_key` | **是** |
+| `tripo_workspace_list` | 列出共享工作区里的模型/图片绝对路径 | 否 |
+| `tripo_save_to_workspace` | 把 Tripo 的 `model_url`/图片 URL 下载到工作区 | 否 |
+
+使用方式：把图片作为附件发到会话，然后让智能体“用这张图生成 3D 模型”。智能体会：
+
+1. 用图片的本地路径调用 `tripo_generate_from_image`（需要 `family`、`model_version`、`texture`）；
+2. 用 `mcp__tripo__tripo_get_model_task` 轮询任务；
+3. 用 `tripo_save_to_workspace` 把 `model_url` 保存到工作区；
+4. 需要 Blender 时，用 `mcp__blender__execute_blender_code` 或 `import_asset` 从工作区绝对路径导入。
+
+`tripo_generate_from_image` 会消耗 Tripo 积分，只应在用户明确要求生成时调用。`tripo_upload_image` 只上传，不生成、不计费。
 
 ## 配置
 
-默认值适用于大多数环境。需要时在 profile 的 `cordis.patch.yml` 里覆盖 `tripo-mcp`
-行（`config` 是整体替换，请写全需要的字段）：
+默认值适用于大多数环境。需要时在 profile 的 `cordis.patch.yml` 里覆盖 `tripo-mcp` 行（`config` 是整体替换，请写全需要的字段）：
 
 ```yaml
 - id: tripo-mcp
@@ -102,80 +98,84 @@ Harness 自带的 MCP 客户端只支持普通 Streamable HTTP，不处理 OAuth
     proxy: 'http://127.0.0.1:7897'
     tokenDir: 'C:/Users/me/.dsh/tripo-mcp'
     mcpUrl: 'https://msapi.tripo3d.ai/mcp'
-    startupTimeoutMs: 45000
+    blenderServerName: blender
+    blenderPort: 9876
+    workspace: 'C:/Users/me/Documents/DSH 3D Workspace'
 ```
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `port` | `8791` | 本地桥接端口；MCP 端点为 `http://127.0.0.1:<port>/mcp` |
-| `serverName` | `tripo` | MCP 服务名，决定工具前缀 `mcp__<serverName>__*` |
-| `loginPort` | `8765` | OAuth 回调端口，由 Tripo 客户端注册固定 |
-| `proxy` | 环境变量代理或空 | HTTP/HTTPS 代理；空字符串表示直连 |
-| `tokenDir` | `%USERPROFILE%\.dsh\tripo-mcp` | 令牌与代理设置目录 |
-| `mcpUrl` | `https://msapi.tripo3d.ai/mcp` | 上游 MCP 地址 |
-| `startupTimeoutMs` | `45000` | 等待桥接输出 `READY` 的上限 |
+| `port` | `8791` | Tripo 本地桥接端口 |
+| `serverName` | `tripo` | Tripo MCP 服务名 → `mcp__tripo__*` |
+| `loginPort` | `8765` | Tripo OAuth 回调端口 |
+| `proxy` | 环境变量代理或空 | Tripo 上游代理；空字符串直连 |
+| `tokenDir` | `%USERPROFILE%\.dsh\tripo-mcp` | 令牌、Blender 状态、工作区选择的持久化目录 |
+| `mcpUrl` | `https://msapi.tripo3d.ai/mcp` | Tripo MCP 上游 |
+| `blenderServerName` | `blender` | Blender MCP 服务名 → `mcp__blender__*` |
+| `blenderPort` | `9876` | Blender add-on 的 TCP 端口 |
+| `workspace` | 文档目录下的 DSH 3D Workspace | 初始工作区；面板里选择后会持久化覆盖 |
 
-面板里保存的代理写入 `tokenDir/settings.json`，优先级高于 `config.proxy`；留空并保存
-会覆盖配置代理、改为直连。
+## Blender MCP 细节
+
+- 使用上游项目 [`mcp-for-blender`](https://github.com/ahujasid/mcp-for-blender) **2.4.1** 作为 MCP 服务器和 Blender add-on。插件不重新分发它，而是通过 `uvx` 安装/运行，安装时写入所选 Blender 的用户 addons 目录。
+- 兼容 Blender 3.0+；面板会运行 `blender.exe --version` 读取真实版本，并区分多个安装。
+- add-on 以单文件 `blender_mcp.py` 安装；启用通过 Blender 后台脚本调用 `addon_utils.enable('blender_mcp')` 并保存用户偏好。
+- Blender 正在运行时不会强行改偏好，面板会提示重启 Blender 后手动启用。
+- 连接测试直接 TCP 连接 `127.0.0.1:9876`，发送 `{"type":"ping"}`；成功说明 Blender add-on 的 MCP server 正在监听。
+- MCP 服务器通过 stdio 注册，启动时设置了 `BLENDER_MCP_DISABLE_TELEMETRY=1` 等变量，关闭上游遥测和更新检查。
+- 上游 add-on 是 GPL-3.0-or-later，MCP 服务器及其依赖由 `uvx` 安装；本仓库只包含 MIT 插件代码和连接/安装逻辑。
+
+## 数据与隐私
+
+- Tripo OAuth 令牌只保存在本机 `tokenDir`，面板只读取元数据，不返回令牌内容。
+- Blender 安装记录、工作区选择保存在 `tokenDir/blender.json`、`tokenDir/workspace.json`。
+- 所有控制请求只走 `127.0.0.1`；Tripo 桥接控制 API 还要求每次启动随机生成的 `x-tripo-control` 令牌。
+- Blender MCP 遥测通过环境变量关闭；`mcp-for-blender` 仍可能按其自身策略访问网络（例如生成类工具），请以它的说明为准。
+- 工作区是普通本地目录，任何能读该目录的本地程序都可以读取其中的模型。
 
 ## 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
-| 「本地桥接未运行」 | 先点「重新连接」。仍失败时看面板里的桥接错误；确认 8791 端口未被其他程序占用，或修改 `port` 后重启 Harness。 |
-| 「授权回调端口 8765 已被占用」 | 关闭残留的旧授权进程；或改 `loginPort`（同时需要 Tripo 客户端允许该回调地址）。 |
-| 授权页能打开，但面板一直等待 | 确认浏览器完成登录并回到回调页；授权 15 分钟未完成会超时，可重新发起。 |
-| 登录成功但工具仍不可用 | 点「重新连接」重建 MCP 实例；再点「检测工具」确认 Tripo 返回了工具清单。 |
-| `401` / refresh token 失效 | 点「重新授权」重新走一遍 OAuth；或在账号卡里点「退出登录」后重新登录。 |
-| 上游超时 / `proxy CONNECT` 错误 | 如果本机需要代理才能访问 `tripo3d.ai`，在「网络代理」里填写代理地址并保存；不需要时留空。 |
-| 面板提示 Host 路由未注册 | 插件行可能未启用或 Host 侧未加载。确认插件已启用，刷新页面或重启 Harness。 |
-
-Tripo Studio 是第三方服务，生成/编辑会消耗其积分或额度；请以 Tripo 账号的实际规则为准。
-本插件只负责连接、授权和状态展示，不代收费用。
-
-## 数据与隐私
-
-- OAuth 令牌只保存在本机 `tokenDir`（默认 `%USERPROFILE%\.dsh\tripo-mcp`），不会写入
-  会话日志或仓库。
-- 面板只读取令牌元数据（是否登录、到期时间、scope、目录），不返回令牌内容。
-- 所有控制请求只走 `127.0.0.1`；没有遥测、上传或第三方中转服务。
-- 卸载/停用插件会停止桥接并移除 MCP 工具；本地令牌目录不会自动删除，可在确认不再
-  使用后手动删除。
+| 未检测到 Blender | 确认已安装 Blender 并至少打开过一次；点「重新检测」。也支持 `BLENDER_MCP_EXTRA_PATHS` 环境变量追加路径。 |
+| 没有 uv/uvx | 点面板里的「安装 uv」，或自行安装 uv 后重新检测。 |
+| 安装成功但未启用 | 重启 Blender，在 3D 视图侧栏启用 MCP for Blender；或关闭 Blender 后点「启用 MCP」。 |
+| 测试连接失败 | 打开 Blender → 3D 视图侧栏 → MCP for Blender → Start MCP Server；确认 9876 未被占用。 |
+| Blender 启动后没有端口 | 首次启动可能被 GPU/设置向导拦住；完成向导后手动 Start MCP Server。虚拟机可能因 OpenGL 不支持而无法启动 Blender GUI。 |
+| Tripo 401 / refresh 失效 | 面板「重新授权」；或先「退出登录」再登录。 |
+| 上游超时 / proxy CONNECT | 如果本机需要代理访问 `tripo3d.ai`，在「网络代理」里填写并保存；不需要时留空。 |
+| 工作区不可写 | 换一个普通用户目录；不要选择磁盘根目录或 Windows 系统目录。 |
+| 面板提示 Host 路由未注册 | 确认插件行已启用，刷新页面或重启 Harness。 |
 
 ## 开发
 
 ```powershell
 cd dsh-tripo-mcp
-npm test        # 校验 manifest、locale、icon、bundle patch 和 client 注册
+npm test        # manifest、locale、icon、bundle patch、client 注册、消息键检查
 npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 ```
 
-仓库内的 `.github/workflows/release.yml` 在推送 `v*` 标签时运行测试、打包并把 tgz
-上传到对应 GitHub Release。手动发布：
+发布：
 
 ```powershell
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
-发布包的安装地址格式：
-
-```
-https://github.com/<owner>/<repo>/releases/download/<tag>/dsh-tripo-mcp-<version>.tgz
-```
+`.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
 
 ## 目录
 
 | 文件 | 作用 |
 | --- | --- |
-| `index.js` | Host 半侧：启动/守护桥接、注册 MCP、提供 `/tripo-mcp/*` 状态与控制路由、注册内置技能 |
-| `bridge.mjs` | 本地桥接：OAuth 登录、令牌续期、MCP 转发、控制 API |
-| `client.js` | 可视化面板：左侧栏图标 + 整页 Dashboard |
-| `cordis.patch.yml` | bundle 行定义 |
-| `locale/*.json` | 插件管理器里的标题与描述 |
-| `icon.svg` | 插件图标 |
-| `skill/` | 内置 `tripo-studio-mcp` 技能与参考资料 |
+| `index.js` | Host 半侧：Tripo 桥接/路由、Blender 安装与注册、工作区路由、系统提示、技能 |
+| `bridge.mjs` | Tripo 本地桥接：OAuth、令牌续期、MCP 转发、控制 API |
+| `blender.mjs` | Blender 检测、add-on 安装/启用、连接测试、启动、uv 安装 |
+| `workspace.mjs` | 持久化工作区、文件列表、URL 下载 |
+| `tripo-tools.mjs` | 图片上传、图生模型、工作区列表/保存等模型工具 |
+| `client.js` | 可视化面板 |
+| `skill/` | 内置 `tripo-studio-mcp` 技能 |
 
-## License
+## 第三方与许可证
 
-MIT，见 [LICENSE](./LICENSE)。
+本仓库代码 MIT，见 [LICENSE](./LICENSE)。Blender 集成使用上游 `mcp-for-blender`（GPL-3.0-or-later）及其 Blender add-on；它们通过 `uvx` 安装，不随本包分发。Tripo Studio 是第三方服务，生成/编辑会消耗其积分；请以 Tripo 账号的实际规则为准。

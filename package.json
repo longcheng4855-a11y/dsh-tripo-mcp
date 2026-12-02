@@ -1,7 +1,7 @@
 {
   "name": "dsh-tripo-mcp",
-  "version": "1.0.0",
-  "description": "Tripo Studio 3D MCP for DeepSeek Harness: a visual dashboard for the MCP connection and Tripo sign-in, with one-click re-authorization.",
+  "version": "1.1.0",
+  "description": "3D MCP Studio for DeepSeek Harness: Tripo Studio generation, Blender MCP install/modeling, a shared persistent model workspace, and a visual status/authorization dashboard.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/longcheng4855-a11y/dsh-tripo-mcp#readme",
@@ -19,9 +19,12 @@
     "deepseek-harness-plugin",
     "tripo",
     "tripo-studio",
+    "blender",
+    "blender-mcp",
     "3d",
     "mcp",
     "oauth",
+    "workspace",
     "dashboard"
   ],
   "publishConfig": {
@@ -36,6 +39,9 @@
   "files": [
     "index.js",
     "bridge.mjs",
+    "blender.mjs",
+    "workspace.mjs",
+    "tripo-tools.mjs",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

@@ -87,6 +87,9 @@ check('runtime files are packaged', () => {
   for (const required of [
     'index.js',
     'bridge.mjs',
+    'blender.mjs',
+    'workspace.mjs',
+    'tripo-tools.mjs',
     'client.js',
     'cordis.patch.yml',
     'locale/*.json',
@@ -97,7 +100,18 @@ check('runtime files are packaged', () => {
   ]) {
     assert.ok(manifest.files.includes(required), `files[] is missing ${required}`)
   }
-  for (const file of ['index.js', 'bridge.mjs', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE']) {
+  for (const file of [
+    'index.js',
+    'bridge.mjs',
+    'blender.mjs',
+    'workspace.mjs',
+    'tripo-tools.mjs',
+    'client.js',
+    'cordis.patch.yml',
+    'icon.svg',
+    'README.md',
+    'LICENSE',
+  ]) {
     assert.ok(exists(file), `missing ${file}`)
   }
 })
@@ -144,7 +158,7 @@ check('embedded skill and references exist', () => {
 })
 
 check('JavaScript files parse', () => {
-  for (const file of ['index.js', 'bridge.mjs', 'client.js']) {
+  for (const file of ['index.js', 'bridge.mjs', 'blender.mjs', 'workspace.mjs', 'tripo-tools.mjs', 'client.js']) {
     const result = spawnSync(process.execPath, ['--check', path.join(root, file)], {
       cwd: root,
       encoding: 'utf8',
@@ -182,6 +196,16 @@ check('client locale messages are complete and collision-free', () => {
       'proxySaved',
       'items',
       'authExpiredTitle',
+      'blenderTitle',
+      'blenderDetect',
+      'blenderInstall',
+      'blenderTest',
+      'blenderLaunch',
+      'workspaceTitle',
+      'workspaceChoose',
+      'workspaceOpen',
+      'workspaceSaveUrl',
+      'workspaceUpdated',
     ]) {
       assert.equal(typeof messages[lang][key], 'string', `${lang}.${key} must be a string`)
     }

@@ -6,5 +6,7 @@ scratch/
 *.tmp
 tokens.json
 settings.json
+blender.json
+workspace.json
 .DS_Store
 Thumbs.db

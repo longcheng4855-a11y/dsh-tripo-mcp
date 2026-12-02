@@ -19,9 +19,9 @@ window.__ModuleLoader__.load({
 
     var MESSAGES = {
       zh: {
-        tab: "Tripo 3D",
-        title: "Tripo 3D MCP",
-        subtitle: "Tripo Studio 三维生成与编辑工具 · 连接检查与重新授权",
+        tab: "3D MCP",
+        title: "3D MCP Studio",
+        subtitle: "Tripo 生成 + Blender 建模 + 共享模型工作区",
         refresh: "刷新",
         refreshing: "刷新中…",
         loading: "正在读取 Tripo MCP 状态…",
@@ -77,6 +77,88 @@ window.__ModuleLoader__.load({
         proxyTitle: "网络代理",
         probeTitle: "工具探测",
         logTitle: "最近操作",
+        blenderTitle: "Blender MCP",
+        blenderDetect: "重新检测",
+        blenderDetecting: "检测中…",
+        blenderNoBlender: "未检测到 Blender",
+        blenderNoBlenderHint: "请先安装 Blender；安装后回到这里点「重新检测」。",
+        blenderDownload: "下载 Blender",
+        blenderSelect: "选择 Blender 版本",
+        blenderNoSelection: "请先选择一个 Blender 版本",
+        blenderUvxMissing: "未找到 uv/uvx。安装 Blender MCP 需要 uv，可点击下方按钮自动安装。",
+        blenderInstallUv: "安装 uv",
+        blenderInstallingUv: "正在安装 uv…",
+        blenderInstall: "安装 MCP 到所选版本",
+        blenderInstalling: "正在安装 MCP…",
+        blenderEnable: "启用 MCP",
+        blenderEnabling: "正在启用…",
+        blenderDisable: "停用 MCP",
+        blenderTest: "测试连接",
+        blenderTesting: "测试中…",
+        blenderLaunch: "启动 Blender",
+        blenderLaunching: "正在启动 Blender…",
+        blenderInstalled: "已安装",
+        blenderNotInstalled: "未安装",
+        blenderAddonInstalledNotEnabled: "已安装，未启用",
+        blenderInstallForSelected: "所选 Blender 版本还没有安装 MCP；先点「安装 MCP 到所选版本」。",
+        blenderAddonEnabled: "插件已启用",
+        blenderAddonDisabled: "插件未启用",
+        blenderMcpRegistered: "MCP 服务已注册",
+        blenderMcpMissing: "MCP 服务未注册",
+        blenderConnectionOk: "连接成功",
+        blenderConnectionFail: "连接失败",
+        blenderNotTested: "尚未测试",
+        blenderPort: "端口",
+        blenderVersionLabel: "版本",
+        blenderPathLabel: "路径",
+        blenderUvxLabel: "uvx",
+        blenderAddonState: "插件状态",
+        blenderMcpState: "MCP 状态",
+        blenderTestResult: "连接测试",
+        blenderRunningState: "运行状态",
+        blenderRunning: "Blender 正在运行",
+        blenderNotRunning: "Blender 未运行",
+        blenderActive: "已启用",
+        blenderInactive: "已停用",
+        blenderRestartHint: "如果 Blender 正在运行，请重启它，然后在 3D 视图侧栏启用「MCP for Blender」并点击 Start MCP Server。",
+        blenderStartHint: "在 Blender 的 3D 视图侧栏打开「MCP for Blender」，点击 Start MCP Server（端口 9876）。",
+        blenderToolsHint: "启用后，模型可使用 mcp__blender__* 工具进行建模、布置和导入工作区模型。",
+        blenderInstallDone: "Blender MCP 已安装。",
+        blenderEnableDone: "Blender MCP 已启用。",
+        blenderDisableDone: "Blender MCP 已停用。",
+        blenderLaunchDone: "已启动 Blender。",
+        blenderUvInstalled: "uv 已安装。",
+        blenderUvFailed: "uv 安装失败",
+        blenderActionFailed: "Blender 操作失败",
+        blenderMcpTools: "工具",
+        workspaceTitle: "模型工作区",
+        workspaceSubtitle: "Tripo、Blender 和其他 MCP 共享的模型目录",
+        workspaceChoose: "浏览…",
+        workspaceChoosing: "选择中…",
+        workspaceUse: "应用",
+        workspaceOpen: "打开文件夹",
+        workspaceRefresh: "刷新",
+        workspacePath: "目录",
+        workspaceCount: "文件",
+        workspaceTotal: "总大小",
+        workspaceEmpty: "工作区还没有模型文件。",
+        workspaceLoading: "正在读取工作区…",
+        workspaceNoPath: "尚未设置工作区",
+        workspaceTruncated: "只显示前 240 个文件",
+        workspaceSaveUrl: "保存 URL",
+        workspaceUrlPlaceholder: "粘贴模型或图片的 http(s) URL",
+        workspaceSaving: "保存中…",
+        workspaceSaved: "已保存到工作区。",
+        workspaceUpdated: "工作区已更新。",
+        workspacePickUnavailable: "当前界面不支持目录选择，请手动输入路径。",
+        workspaceInputPlaceholder: "C:\\Users\\me\\Documents\\DSH 3D Workspace",
+        workspacePathHint: "模型保存在这个目录；其他本地 MCP 可直接读取同一路径。",
+        workspaceFilesTitle: "文件列表",
+        workspaceFileModel: "模型",
+        workspaceFileImage: "图片",
+        workspaceFileBlend: "Blender",
+        workspaceModified: "修改时间",
+        workspaceFileCount: "个文件",
         server: "服务名",
         endpoint: "本地端点",
         transport: "传输",
@@ -175,9 +257,9 @@ window.__ModuleLoader__.load({
         },
       },
       en: {
-        tab: "Tripo 3D",
-        title: "Tripo 3D MCP",
-        subtitle: "Tripo Studio 3D generation and editing · connection checks and re-authorization",
+        tab: "3D MCP",
+        title: "3D MCP Studio",
+        subtitle: "Tripo generation + Blender modeling + a shared model workspace",
         refresh: "Refresh",
         refreshing: "Refreshing…",
         loading: "Reading the Tripo MCP status…",
@@ -233,6 +315,88 @@ window.__ModuleLoader__.load({
         proxyTitle: "Network proxy",
         probeTitle: "Tool probe",
         logTitle: "Recent actions",
+        blenderTitle: "Blender MCP",
+        blenderDetect: "Detect again",
+        blenderDetecting: "Detecting…",
+        blenderNoBlender: "No Blender installation detected",
+        blenderNoBlenderHint: "Install Blender first, then click “Detect again”.",
+        blenderDownload: "Download Blender",
+        blenderSelect: "Choose a Blender version",
+        blenderNoSelection: "Choose a Blender version first",
+        blenderUvxMissing: "uv/uvx was not found. Installing Blender MCP needs uv; use the button below to install it.",
+        blenderInstallUv: "Install uv",
+        blenderInstallingUv: "Installing uv…",
+        blenderInstall: "Install MCP for selected Blender",
+        blenderInstalling: "Installing MCP…",
+        blenderEnable: "Enable MCP",
+        blenderEnabling: "Enabling…",
+        blenderDisable: "Disable MCP",
+        blenderTest: "Test connection",
+        blenderTesting: "Testing…",
+        blenderLaunch: "Launch Blender",
+        blenderLaunching: "Launching Blender…",
+        blenderInstalled: "Installed",
+        blenderNotInstalled: "Not installed",
+        blenderAddonInstalledNotEnabled: "Installed, not enabled",
+        blenderInstallForSelected: "MCP is not installed for the selected Blender version. Click “Install MCP for selected Blender” first.",
+        blenderAddonEnabled: "Add-on enabled",
+        blenderAddonDisabled: "Add-on disabled",
+        blenderMcpRegistered: "MCP server registered",
+        blenderMcpMissing: "MCP server not registered",
+        blenderConnectionOk: "Connected",
+        blenderConnectionFail: "Connection failed",
+        blenderNotTested: "Not tested yet",
+        blenderPort: "Port",
+        blenderVersionLabel: "Version",
+        blenderPathLabel: "Path",
+        blenderUvxLabel: "uvx",
+        blenderAddonState: "Add-on",
+        blenderMcpState: "MCP",
+        blenderTestResult: "Connection test",
+        blenderRunningState: "Runtime",
+        blenderRunning: "Blender is running",
+        blenderNotRunning: "Blender is not running",
+        blenderActive: "Enabled",
+        blenderInactive: "Disabled",
+        blenderRestartHint: "If Blender is running, restart it, then enable “MCP for Blender” in the 3D viewport sidebar and click Start MCP Server.",
+        blenderStartHint: "Open “MCP for Blender” in Blender's 3D viewport sidebar and click Start MCP Server (port 9876).",
+        blenderToolsHint: "Once enabled, the model can use mcp__blender__* tools to model, arrange objects and import workspace models.",
+        blenderInstallDone: "Blender MCP installed.",
+        blenderEnableDone: "Blender MCP enabled.",
+        blenderDisableDone: "Blender MCP disabled.",
+        blenderLaunchDone: "Blender launched.",
+        blenderUvInstalled: "uv installed.",
+        blenderUvFailed: "uv installation failed",
+        blenderActionFailed: "Blender action failed",
+        blenderMcpTools: "tools",
+        workspaceTitle: "Model workspace",
+        workspaceSubtitle: "A model directory shared by Tripo, Blender and other MCPs",
+        workspaceChoose: "Browse…",
+        workspaceChoosing: "Choosing…",
+        workspaceUse: "Apply",
+        workspaceOpen: "Open folder",
+        workspaceRefresh: "Refresh",
+        workspacePath: "Directory",
+        workspaceCount: "Files",
+        workspaceTotal: "Total size",
+        workspaceEmpty: "No model files in the workspace yet.",
+        workspaceLoading: "Reading the workspace…",
+        workspaceNoPath: "No workspace set",
+        workspaceTruncated: "Showing the first 240 files",
+        workspaceSaveUrl: "Save URL",
+        workspaceUrlPlaceholder: "Paste an http(s) model or image URL",
+        workspaceSaving: "Saving…",
+        workspaceSaved: "Saved to the workspace.",
+        workspaceUpdated: "Workspace updated.",
+        workspacePickUnavailable: "This UI cannot open a directory picker; enter the path manually.",
+        workspaceInputPlaceholder: "C:\\Users\\me\\Documents\\DSH 3D Workspace",
+        workspacePathHint: "Models live in this directory; other local MCPs can read the same paths.",
+        workspaceFilesTitle: "Files",
+        workspaceFileModel: "Model",
+        workspaceFileImage: "Image",
+        workspaceFileBlend: "Blender",
+        workspaceModified: "Modified",
+        workspaceFileCount: "files",
         server: "Server",
         endpoint: "Local endpoint",
         transport: "Transport",
@@ -424,6 +588,32 @@ window.__ModuleLoader__.load({
       return count + " 项";
     }
 
+    function filesText(count, lang) {
+      if (!Number.isFinite(count)) return "—";
+      if (lang === "en") return count + " file" + (count === 1 ? "" : "s");
+      return count + " 个文件";
+    }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return "—";
+      if (bytes < 1024) return bytes + " B";
+      const units = ["KB", "MB", "GB", "TB"];
+      let value = bytes / 1024;
+      let index = 0;
+      while (value >= 1024 && index < units.length - 1) {
+        value /= 1024;
+        index += 1;
+      }
+      return value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2) + " " + units[index];
+    }
+
+    function fileKindLabel(t, kind) {
+      if (kind === "model") return t.workspaceFileModel;
+      if (kind === "image") return t.workspaceFileImage;
+      if (kind === "blend") return t.workspaceFileBlend;
+      return t.notAvailable;
+    }
+
     /* ── data ───────────────────────────────────────────────────────────── */
 
     function requestJson(path, options) {
@@ -518,6 +708,98 @@ window.__ModuleLoader__.load({
       return { snapshot: snapshot, refresh: refresh };
     }
 
+    function useWorkspace(ctx) {
+      var state = React.useState({ phase: "loading", data: null, error: null });
+      var snapshot = state[0];
+      var setSnapshot = state[1];
+      var reloadState = React.useState(0);
+      var reload = reloadState[1];
+      var refresh = React.useCallback(function () {
+        reload(function (value) {
+          return value + 1;
+        });
+      }, []);
+
+      React.useEffect(
+        function () {
+          var alive = true;
+          var timer = null;
+          function load(silent) {
+            if (!alive) return;
+            requestJson("/workspace")
+              .then(function (data) {
+                if (!alive) return;
+                setSnapshot({ phase: "ready", data: data.workspace, error: null });
+              })
+              .catch(function (error) {
+                if (!alive) return;
+                setSnapshot(function (previous) {
+                  return { phase: previous.data ? "stale" : "error", data: previous.data, error: error.message };
+                });
+              });
+          }
+          load(false);
+          timer = setInterval(function () {
+            if (document.visibilityState !== "hidden") load(true);
+          }, 12_000);
+          return function () {
+            alive = false;
+            clearInterval(timer);
+          };
+        },
+        [ctx, reloadState[0]],
+      );
+      return { snapshot: snapshot, refresh: refresh };
+    }
+
+    function useBlenderStatus(ctx) {
+      var state = React.useState({ phase: "loading", data: null, error: null });
+      var snapshot = state[0];
+      var setSnapshot = state[1];
+      var reloadState = React.useState(0);
+      var reload = reloadState[1];
+      var forceRef = React.useRef(false);
+      var refresh = React.useCallback(function (force) {
+        forceRef.current = force === true;
+        reload(function (value) {
+          return value + 1;
+        });
+      }, []);
+
+      React.useEffect(
+        function () {
+          var alive = true;
+          var timer = null;
+          function load(force) {
+            if (!alive) return;
+            requestJson("/blender/status" + (force ? "?force=1" : ""))
+              .then(function (data) {
+                if (!alive) return;
+                setSnapshot({ phase: "ready", data: data, error: null });
+              })
+              .catch(function (error) {
+                if (!alive) return;
+                setSnapshot(function (previous) {
+                  return { phase: previous.data ? "stale" : "error", data: previous.data, error: error.message };
+                });
+              });
+          }
+          var force = forceRef.current;
+          forceRef.current = false;
+          load(force);
+          timer = setInterval(function () {
+            if (document.visibilityState !== "hidden") load(false);
+          }, 15_000);
+          return function () {
+            alive = false;
+            clearInterval(timer);
+          };
+        },
+        [ctx, reloadState[0]],
+      );
+      return { snapshot: snapshot, refresh: refresh };
+    }
+
     function overall(data, t, lang) {
       if (!data) return { tone: "idle", label: t.loadingShort, hint: t.loading };
       if (!data.bridge || !data.bridge.online) {
@@ -592,6 +874,13 @@ window.__ModuleLoader__.load({
       if (source === "config") return t.sourceConfig;
       if (source === "direct") return t.sourceDirect;
       return t.sourceUnknown;
+    }
+
+    function samePath(left, right) {
+      const normalize = function (value) {
+        return String(value || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+      };
+      return normalize(left) !== "" && normalize(left) === normalize(right);
     }
 
     function mcpLabel(t, state) {
@@ -835,6 +1124,12 @@ window.__ModuleLoader__.load({
       var snapshot = status.snapshot;
       var data = snapshot.data;
       var health = overall(data, t, lang);
+      var workspaceState = useWorkspace(ctx);
+      var workspaceSnapshot = workspaceState.snapshot;
+      var workspaceData = workspaceSnapshot.data;
+      var blenderState = useBlenderStatus(ctx);
+      var blenderSnapshot = blenderState.snapshot;
+      var blenderData = blenderSnapshot.data;
 
       var busyState = React.useState(null);
       var busy = busyState[0];
@@ -872,6 +1167,28 @@ window.__ModuleLoader__.load({
       var proxyDraft = proxyState[0];
       var setProxyDraft = proxyState[1];
       var proxyTouched = React.useRef(false);
+
+      var blenderBusyState = React.useState(null);
+      var blenderBusy = blenderBusyState[0];
+      var setBlenderBusy = blenderBusyState[1];
+      var blenderBusyRef = React.useRef(false);
+      var selectedBlenderState = React.useState("");
+      var selectedBlenderId = selectedBlenderState[0];
+      var setSelectedBlenderId = selectedBlenderState[1];
+      var blenderTestState = React.useState(null);
+      var blenderTest = blenderTestState[0];
+      var setBlenderTest = blenderTestState[1];
+
+      var workspaceBusyState = React.useState(null);
+      var workspaceBusy = workspaceBusyState[0];
+      var setWorkspaceBusy = workspaceBusyState[1];
+      var workspaceBusyRef = React.useRef(false);
+      var workspaceDraftState = React.useState("");
+      var workspaceDraft = workspaceDraftState[0];
+      var setWorkspaceDraft = workspaceDraftState[1];
+      var workspaceUrlState = React.useState("");
+      var workspaceUrl = workspaceUrlState[0];
+      var setWorkspaceUrl = workspaceUrlState[1];
 
       var lastLogin = React.useRef(null);
       var autoRestarting = React.useRef(false);
@@ -913,6 +1230,33 @@ window.__ModuleLoader__.load({
           lastBridgePid.current = data.bridge.pid;
         },
         [data],
+      );
+
+      React.useEffect(
+        function () {
+          if (!blenderData) return;
+          var versions = (blenderData.detection && blenderData.detection.versions) || [];
+          if (versions.some(function (entry) { return entry.id === selectedBlenderId; })) return;
+          var savedExecutable = blenderData.state && blenderData.state.executable;
+          var match =
+            versions.find(function (entry) { return entry.executable === savedExecutable; }) || versions[0];
+          setSelectedBlenderId(match ? match.id : "");
+        },
+        [blenderData, selectedBlenderId],
+      );
+
+      React.useEffect(
+        function () {
+          if (blenderData && blenderData.lastTest) setBlenderTest(blenderData.lastTest);
+        },
+        [blenderData && blenderData.lastTest && blenderData.lastTest.at],
+      );
+
+      React.useEffect(
+        function () {
+          if (workspaceData && workspaceData.path) setWorkspaceDraft(workspaceData.path);
+        },
+        [workspaceData && workspaceData.path],
       );
 
       React.useEffect(
@@ -1155,6 +1499,213 @@ window.__ModuleLoader__.load({
         });
       }
 
+      function runBlender(action, path, body, options) {
+        if (blenderBusyRef.current) return Promise.resolve();
+        options = options || {};
+        blenderBusyRef.current = true;
+        setBlenderBusy(action);
+        setNotice(null);
+        return postJson(path, body)
+          .then(function (result) {
+            var text = options.successText || t.actionDone;
+            if (result && result.result && result.result.message) text += " " + result.result.message;
+            if (result && result.ok === false) {
+              var failure = (result.error || t.blenderActionFailed) + (result.advice ? " " + result.advice : "");
+              setNotice({ kind: "error", text: failure });
+              pushLog("fail", (options.label || action) + " · " + failure);
+            } else {
+              setNotice({ kind: "success", text: text });
+              pushLog("ok", (options.label || action) + " · " + text);
+            }
+            blenderState.refresh(true);
+            status.refresh();
+            return result;
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: error.message });
+            pushLog("fail", (options.label || action) + " · " + error.message);
+            blenderState.refresh(true);
+            status.refresh();
+          })
+          .finally(function () {
+            blenderBusyRef.current = false;
+            setBlenderBusy(null);
+          });
+      }
+
+      function detectBlender() {
+        blenderState.refresh(true);
+      }
+
+      function installSelectedBlender() {
+        if (!selectedBlenderId) {
+          setNotice({ kind: "error", text: t.blenderNoSelection });
+          return;
+        }
+        runBlender("install", "/blender/install", { id: selectedBlenderId }, {
+          label: t.blenderInstall,
+          successText: t.blenderInstallDone,
+        });
+      }
+
+      function toggleBlenderMcp(enabled) {
+        runBlender(enabled ? "enable" : "disable", "/blender/enable", { enabled }, {
+          label: enabled ? t.blenderEnable : t.blenderDisable,
+          successText: enabled ? t.blenderEnableDone : t.blenderDisableDone,
+        });
+      }
+
+      function installUvAction() {
+        runBlender("uv", "/blender/install-uv", undefined, {
+          label: t.blenderInstallUv,
+          successText: t.blenderUvInstalled,
+        });
+      }
+
+      function testBlender() {
+        if (blenderBusyRef.current) return;
+        blenderBusyRef.current = true;
+        setBlenderBusy("test");
+        setNotice(null);
+        postJson("/blender/test", selectedBlenderId ? { id: selectedBlenderId } : {})
+          .then(function (result) {
+            setBlenderTest(result.connection || null);
+            if (result.connection && result.connection.ok) {
+              setNotice({ kind: "success", text: t.blenderConnectionOk });
+              pushLog("ok", t.blenderTest + " · " + t.blenderConnectionOk);
+            } else {
+              var message = (result.connection && result.connection.error) || t.blenderConnectionFail;
+              setNotice({ kind: "error", text: message });
+              pushLog("fail", t.blenderTest + " · " + message);
+            }
+            blenderState.refresh(false);
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: error.message });
+            pushLog("fail", t.blenderTest + " · " + error.message);
+          })
+          .finally(function () {
+            blenderBusyRef.current = false;
+            setBlenderBusy(null);
+          });
+      }
+
+      function launchBlenderAction() {
+        if (blenderBusyRef.current) return;
+        blenderBusyRef.current = true;
+        setBlenderBusy("launch");
+        setNotice(null);
+        postJson("/blender/launch", selectedBlenderId ? { id: selectedBlenderId } : {})
+          .then(function (result) {
+            var launched = result.launched || {};
+            if (launched.ok) {
+              setBlenderTest(launched);
+              setNotice({ kind: "success", text: t.blenderLaunchDone });
+              pushLog("ok", t.blenderLaunch + " · " + t.blenderLaunchDone);
+            } else {
+              var message = launched.error || t.blenderConnectionFail;
+              setNotice({ kind: "warn", text: message });
+              pushLog("fail", t.blenderLaunch + " · " + message);
+            }
+            blenderState.refresh(false);
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: error.message });
+            pushLog("fail", t.blenderLaunch + " · " + error.message);
+          })
+          .finally(function () {
+            blenderBusyRef.current = false;
+            setBlenderBusy(null);
+          });
+      }
+
+      function runWorkspace(action, path, body, options) {
+        if (workspaceBusyRef.current) return Promise.resolve();
+        options = options || {};
+        workspaceBusyRef.current = true;
+        setWorkspaceBusy(action);
+        setNotice(null);
+        return postJson(path, body)
+          .then(function (result) {
+            setNotice({ kind: "success", text: options.successText || t.actionDone });
+            pushLog("ok", (options.label || action) + " · " + (options.successText || t.actionDone));
+            workspaceState.refresh();
+            status.refresh();
+            return result;
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: error.message });
+            pushLog("fail", (options.label || action) + " · " + error.message);
+            workspaceState.refresh();
+          })
+          .finally(function () {
+            workspaceBusyRef.current = false;
+            setWorkspaceBusy(null);
+          });
+      }
+
+      function setWorkspacePath(path) {
+        if (typeof path !== "string" || !path.trim()) {
+          setNotice({ kind: "error", text: t.workspaceNoPath });
+          return;
+        }
+        runWorkspace("set", "/workspace/set", { path }, {
+          label: t.workspacePath,
+          successText: t.workspaceUpdated,
+        });
+      }
+
+      function pickWorkspace() {
+        if (workspaceBusyRef.current) return;
+        var service = serviceOf(ctx, "uiWorkspace");
+        if (!service || typeof service.pickDirectory !== "function") {
+          setNotice({ kind: "warn", text: t.workspacePickUnavailable });
+          return;
+        }
+        workspaceBusyRef.current = true;
+        setWorkspaceBusy("pick");
+        setNotice(null);
+        Promise.resolve(service.pickDirectory())
+          .then(function (picked) {
+            if (!picked) return undefined;
+            return postJson("/workspace/set", { path: picked }).then(function () {
+              setNotice({ kind: "success", text: t.workspaceUpdated });
+              pushLog("ok", t.workspaceChoose + " · " + picked);
+              workspaceState.refresh();
+              status.refresh();
+            });
+          })
+          .catch(function (error) {
+            setNotice({ kind: "error", text: error.message });
+            pushLog("fail", t.workspaceChoose + " · " + error.message);
+          })
+          .finally(function () {
+            workspaceBusyRef.current = false;
+            setWorkspaceBusy(null);
+          });
+      }
+
+      function openWorkspace() {
+        runWorkspace("open", "/workspace/open", undefined, {
+          label: t.workspaceOpen,
+          successText: t.workspaceOpen,
+        });
+      }
+
+      function saveWorkspaceUrl() {
+        var value = workspaceUrl.trim();
+        if (!value) {
+          setNotice({ kind: "error", text: t.workspaceUrlPlaceholder });
+          return;
+        }
+        runWorkspace("save", "/workspace/save", { url: value }, {
+          label: t.workspaceSaveUrl,
+          successText: t.workspaceSaved,
+        }).then(function (result) {
+          if (result) setWorkspaceUrl("");
+        });
+      }
+
       var config = (data && data.config) || {};
       var bridge = (data && data.bridge) || {};
       var auth = (data && data.auth) || {};
@@ -1167,6 +1718,32 @@ window.__ModuleLoader__.load({
       var pendingAuthUrl = pendingLogin ? (login && login.authorizeUrl) || authUrl : null;
       var scopes = typeof auth.scope === "string" && auth.scope.trim() ? auth.scope.trim().split(/\s+/) : [];
       var toolNames = probe && probe.ok && Array.isArray(probe.toolNames) ? probe.toolNames : [];
+      var blenderDetection = (blenderData && blenderData.detection) || {};
+      var blenderVersions = Array.isArray(blenderDetection.versions) ? blenderDetection.versions : [];
+      var selectedBlender = blenderVersions.find(function (entry) {
+        return entry.id === selectedBlenderId;
+      });
+      var blenderSaved = (blenderData && blenderData.state) || (data && data.blender && data.blender.state) || {};
+      var blenderMcp =
+        (blenderData && blenderData.mcp) || (data && data.blender && data.blender.mcp) || {};
+      var blenderMcpState = (blenderMcp.status && blenderMcp.status.state) || "missing";
+      var blenderUvx = blenderDetection.uvx || null;
+      var blenderTestData = blenderTest || (blenderData && blenderData.lastTest) || null;
+      var selectedIsSaved = Boolean(
+        selectedBlender && blenderSaved.executable && samePath(selectedBlender.executable, blenderSaved.executable),
+      );
+      var blenderAddonLabel = selectedIsSaved
+        ? blenderSaved.addonEnabled
+          ? t.blenderAddonEnabled
+          : t.blenderAddonDisabled
+        : selectedBlender && selectedBlender.addonInstalled
+          ? t.blenderAddonInstalledNotEnabled
+          : t.blenderNotInstalled;
+      var blenderCanToggle = Boolean(selectedIsSaved && blenderSaved.installedAt);
+      var workspace = workspaceData || {};
+      var workspaceFiles = Array.isArray(workspace.files) ? workspace.files : [];
+      var workspaceService = serviceOf(ctx, "uiWorkspace");
+      var workspacePickAvailable = Boolean(workspaceService && typeof workspaceService.pickDirectory === "function");
 
       var actions = h(
         "div",
@@ -1726,6 +2303,332 @@ window.__ModuleLoader__.load({
         h("p", { className: "tp-hint" }, bridgeOnline ? t.proxyHint : t.proxyDisabled),
       );
 
+      var blenderCard = h(
+        Card,
+        {
+          title: t.blenderTitle,
+          aside: blenderVersions.length ? (selectedBlender ? selectedBlender.version : blenderSaved.version || "") : t.blenderNoBlender,
+          wide: true,
+        },
+        blenderSnapshot.phase === "loading" && !blenderData
+          ? h("p", { className: "tp-hint" }, t.blenderDetecting)
+          : h(
+              "div",
+              null,
+              blenderSnapshot.error ? h("p", { className: "tp-errorText" }, blenderSnapshot.error) : null,
+              blenderVersions.length === 0
+                ? h(
+                    "div",
+                    { className: "tp-empty" },
+                    h("p", { className: "tp-hint", style: { marginTop: 0 } }, t.blenderNoBlender + " " + t.blenderNoBlenderHint),
+                    h(
+                      "div",
+                      { className: "tp-btnRow" },
+                      h(
+                        Button,
+                        {
+                          onClick: detectBlender,
+                          disabled: Boolean(blenderBusy),
+                          icon: h(Glyph, { name: "refresh", size: 14 }),
+                        },
+                        blenderBusy === "detect" ? t.blenderDetecting : t.blenderDetect,
+                      ),
+                      h(
+                        "a",
+                        {
+                          className: "tp-btn",
+                          href: "https://www.blender.org/download/",
+                          target: "_blank",
+                          rel: "noreferrer",
+                        },
+                        h("span", { className: "tp-btnIcon" }, h(Glyph, { name: "link", size: 14 })),
+                        h("span", null, t.blenderDownload),
+                      ),
+                    ),
+                  )
+                : h(
+                    "div",
+                    null,
+                    h(
+                      "div",
+                      { className: "tp-blenderHead" },
+                      h(
+                        "label",
+                        { className: "tp-fieldLabel" },
+                        h("span", null, t.blenderSelect),
+                        h(
+                          "select",
+                          {
+                            className: "tp-select",
+                            value: selectedBlenderId,
+                            disabled: Boolean(blenderBusy),
+                            onChange: function (event) {
+                              setSelectedBlenderId(event.target.value);
+                            },
+                          },
+                          blenderVersions.map(function (entry) {
+                            return h("option", { key: entry.id, value: entry.id }, entry.version + " · " + entry.executable);
+                          }),
+                        ),
+                      ),
+                      h(
+                        "div",
+                        { className: "tp-btnRow" },
+                        h(
+                          Button,
+                          {
+                            onClick: detectBlender,
+                            disabled: Boolean(blenderBusy),
+                            icon: h(Glyph, { name: "refresh", size: 14 }),
+                          },
+                          blenderBusy === "detect" ? t.blenderDetecting : t.blenderDetect,
+                        ),
+                      ),
+                    ),
+                    h(
+                      "dl",
+                      { className: "tp-kvList" },
+                      selectedBlender ? h(KV, { k: t.blenderVersionLabel, v: selectedBlender.version }) : null,
+                      selectedBlender ? h(KV, { k: t.blenderPathLabel, v: selectedBlender.executable }) : null,
+                      h(KV, { k: t.blenderUvxLabel, v: blenderUvx ? blenderUvx.path : t.notAvailable }),
+                      h(KV, { k: t.blenderPort, v: String((blenderData && blenderData.port) || 9876) }),
+                      h(KV, {
+                        k: t.blenderAddonState,
+                        v: blenderAddonLabel,
+                      }),
+                      h(KV, {
+                        k: t.blenderMcpState,
+                        v: blenderMcp.registered
+                          ? t.blenderMcpRegistered +
+                            (blenderMcp.status &&
+                            blenderMcp.status.state === "connected" &&
+                            Number.isFinite(blenderMcp.status.toolCount)
+                              ? " · " + toolsText(blenderMcp.status.toolCount, lang)
+                              : "")
+                          : t.blenderMcpMissing,
+                      }),
+                      h(KV, {
+                        k: t.blenderRunningState,
+                        v: blenderDetection.running ? t.blenderRunning : t.blenderNotRunning,
+                      }),
+                      h(KV, {
+                        k: t.blenderTestResult,
+                        v: blenderTestData
+                          ? blenderTestData.ok
+                            ? t.blenderConnectionOk
+                            : blenderTestData.error || t.blenderConnectionFail
+                          : t.blenderNotTested,
+                      }),
+                    ),
+                    blenderMcp.error ? h("p", { className: "tp-errorText" }, blenderMcp.error) : null,
+                    blenderTestData && !blenderTestData.ok && blenderTestData.error
+                      ? h("p", { className: "tp-errorText" }, blenderTestData.error)
+                      : null,
+                    selectedIsSaved && blenderSaved.message
+                      ? h("p", { className: "tp-hint" }, blenderSaved.message)
+                      : !selectedIsSaved && selectedBlender
+                        ? h("p", { className: "tp-hint" }, t.blenderInstallForSelected)
+                        : null,
+                    h(
+                      "div",
+                      { className: "tp-btnRow" },
+                      h(
+                        Button,
+                        {
+                          variant: "primary",
+                          onClick: installSelectedBlender,
+                          disabled: Boolean(blenderBusy) || !selectedBlenderId || !blenderUvx,
+                          icon: h(Glyph, { name: "tools", size: 14 }),
+                        },
+                        blenderBusy === "install" ? t.blenderInstalling : t.blenderInstall,
+                      ),
+                      h(
+                        Button,
+                        {
+                          onClick: testBlender,
+                          disabled: Boolean(blenderBusy),
+                          icon: h(Glyph, { name: "plug", size: 14 }),
+                        },
+                        blenderBusy === "test" ? t.blenderTesting : t.blenderTest,
+                      ),
+                      h(
+                        Button,
+                        {
+                          onClick: launchBlenderAction,
+                          disabled: Boolean(blenderBusy),
+                          icon: h(Glyph, { name: "link", size: 14 }),
+                        },
+                        blenderBusy === "launch" ? t.blenderLaunching : t.blenderLaunch,
+                      ),
+                      blenderCanToggle
+                        ? h(
+                            Button,
+                            {
+                              onClick: function () {
+                                toggleBlenderMcp(!blenderSaved.enabled);
+                              },
+                              disabled: Boolean(blenderBusy),
+                              icon: h(Glyph, { name: "key", size: 14 }),
+                            },
+                            blenderSaved.enabled ? t.blenderDisable : t.blenderEnable,
+                          )
+                        : null,
+                    ),
+                    !blenderUvx
+                      ? h(
+                          "div",
+                          { className: "tp-btnRow" },
+                          h(
+                            Button,
+                            {
+                              onClick: installUvAction,
+                              disabled: Boolean(blenderBusy),
+                            },
+                            blenderBusy === "uv" ? t.blenderInstallingUv : t.blenderInstallUv,
+                          ),
+                        )
+                      : null,
+                    !blenderUvx ? h("p", { className: "tp-hint" }, t.blenderUvxMissing) : null,
+                    h("p", { className: "tp-hint" }, blenderSaved.needsRestart ? t.blenderRestartHint : t.blenderStartHint),
+                    h("p", { className: "tp-hint" }, t.blenderToolsHint),
+                  ),
+            ),
+      );
+
+      var workspaceCard = h(
+        Card,
+        {
+          title: t.workspaceTitle,
+          aside: workspace.path
+            ? filesText(Number.isFinite(workspace.count) ? workspace.count : 0, lang)
+            : t.workspaceNoPath,
+          wide: true,
+        },
+        workspaceSnapshot.phase === "loading" && !workspaceData
+          ? h("p", { className: "tp-hint" }, t.workspaceLoading)
+          : h(
+              "div",
+              null,
+              h("p", { className: "tp-hint", style: { marginTop: 0 } }, t.workspaceSubtitle),
+              workspaceSnapshot.error ? h("p", { className: "tp-errorText" }, workspaceSnapshot.error) : null,
+              h(
+                "dl",
+                { className: "tp-kvList" },
+                h(KV, { k: t.workspacePath, v: workspace.path || t.workspaceNoPath }),
+                h(KV, { k: t.workspaceCount, v: filesText(Number.isFinite(workspace.count) ? workspace.count : 0, lang) }),
+                h(KV, { k: t.workspaceTotal, v: formatBytes(Number.isFinite(workspace.totalBytes) ? workspace.totalBytes : 0) }),
+              ),
+              h(
+                "div",
+                { className: "tp-field" },
+                h("input", {
+                  className: "tp-input",
+                  type: "text",
+                  value: workspaceDraft,
+                  placeholder: t.workspaceInputPlaceholder,
+                  spellCheck: false,
+                  autoComplete: "off",
+                  "aria-label": t.workspacePath,
+                  onChange: function (event) {
+                    setWorkspaceDraft(event.target.value);
+                  },
+                  onKeyDown: function (event) {
+                    if (event.key === "Enter" && !workspaceBusy) setWorkspacePath(workspaceDraft);
+                  },
+                }),
+                h(
+                  Button,
+                  {
+                    onClick: function () {
+                      setWorkspacePath(workspaceDraft);
+                    },
+                    disabled: Boolean(workspaceBusy),
+                  },
+                  t.workspaceUse,
+                ),
+                workspacePickAvailable
+                  ? h(
+                      Button,
+                      {
+                        onClick: pickWorkspace,
+                        disabled: Boolean(workspaceBusy),
+                        icon: h(Glyph, { name: "globe", size: 14 }),
+                      },
+                      workspaceBusy === "pick" ? t.workspaceChoosing : t.workspaceChoose,
+                    )
+                  : null,
+                h(
+                  Button,
+                  {
+                    onClick: openWorkspace,
+                    disabled: Boolean(workspaceBusy),
+                    icon: h(Glyph, { name: "link", size: 14 }),
+                  },
+                  t.workspaceOpen,
+                ),
+                h(
+                  Button,
+                  {
+                    onClick: workspaceState.refresh,
+                    disabled: Boolean(workspaceBusy),
+                    icon: h(Glyph, { name: "refresh", size: 14 }),
+                  },
+                  t.workspaceRefresh,
+                ),
+              ),
+              h("p", { className: "tp-hint" }, t.workspacePathHint),
+              h(
+                "div",
+                { className: "tp-field" },
+                h("input", {
+                  className: "tp-input",
+                  type: "text",
+                  value: workspaceUrl,
+                  placeholder: t.workspaceUrlPlaceholder,
+                  spellCheck: false,
+                  autoComplete: "off",
+                  "aria-label": t.workspaceSaveUrl,
+                  onChange: function (event) {
+                    setWorkspaceUrl(event.target.value);
+                  },
+                  onKeyDown: function (event) {
+                    if (event.key === "Enter" && !workspaceBusy) saveWorkspaceUrl();
+                  },
+                }),
+                h(
+                  Button,
+                  {
+                    variant: "primary",
+                    onClick: saveWorkspaceUrl,
+                    disabled: Boolean(workspaceBusy) || !workspaceUrl.trim(),
+                    icon: h(Glyph, { name: "check", size: 14 }),
+                  },
+                  workspaceBusy === "save" ? t.workspaceSaving : t.workspaceSaveUrl,
+                ),
+              ),
+              h(
+                "div",
+                { className: "tp-workspaceFiles" },
+                workspaceFiles.length
+                  ? workspaceFiles.map(function (file) {
+                      return h(
+                        "div",
+                        { className: "tp-workspaceFile", key: file.path },
+                        h("span", { className: "tp-workspaceFileName", title: file.path }, file.relativePath),
+                        h("span", { className: "tp-badge" }, fileKindLabel(t, file.kind)),
+                        h(
+                          "span",
+                          { className: "tp-workspaceMeta" },
+                          formatBytes(file.size) + " · " + formatTime(file.modifiedAt, lang),
+                        ),
+                      );
+                    })
+                  : h("p", { className: "tp-hint" }, t.workspaceEmpty),
+              ),
+              workspace.truncated ? h("p", { className: "tp-hint" }, t.workspaceTruncated) : null,
+            ),
+      );
+
       var probeBody;
       if (!probe) {
         probeBody = h(
@@ -1876,6 +2779,8 @@ window.__ModuleLoader__.load({
           bridgeCard,
           authCard,
           proxyCard,
+          blenderCard,
+          workspaceCard,
           probeCard,
           logCard,
         ),
@@ -1967,6 +2872,14 @@ window.__ModuleLoader__.load({
       ".tp-toolChip{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:2px 7px;font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:11px;color:var(--dsw-alias-label-primary)}",
       ".tp-btnRow{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}",
       ".tp-field{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}",
+      ".tp-fieldLabel{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--dsw-alias-label-secondary);min-width:0;flex:1}",
+      ".tp-blenderHead{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}",
+      ".tp-select{width:100%;min-width:180px;max-width:100%;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;font-size:12px;border-radius:8px;padding:6px 9px;outline:none}",
+      ".tp-select:focus{border-color:var(--dsw-alias-brand-primary)}",
+      ".tp-workspaceFiles{display:grid;gap:0;margin-top:10px;max-height:260px;overflow:auto;border-top:1px solid var(--dsw-alias-border-l1)}",
+      ".tp-workspaceFile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:5px 2px;border-bottom:1px dashed var(--dsw-alias-border-l1);font-size:11.5px}",
+      ".tp-workspaceFileName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:11px}",
+      ".tp-workspaceMeta{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:10.5px}",
       ".tp-input{flex:1;min-width:180px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;font-size:12px;border-radius:8px;padding:6px 10px;outline:none}",
       ".tp-input:focus{border-color:var(--dsw-alias-brand-primary)}",
       ".tp-hint{margin:8px 0 0;font-size:11.5px;color:var(--dsw-alias-label-secondary);line-height:1.6}",

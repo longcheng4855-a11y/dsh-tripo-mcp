@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Tripo 3D MCP",
-    "description": "Connects Tripo Studio's 3D generation and editing tools to the agent and adds a dashboard under the sidebar cube icon (Tripo 3D) for connection checks and one-click re-authorization. Sign in once with “Sign in to Tripo Studio”; the bundle keeps the OAuth token fresh, forwards the MCP server as mcp__tripo__* tools, and embeds the tripo-studio-mcp skill. Tokens stay on this machine; generation and editing consume Tripo credits. Disabling the plugin removes both the tools and the dashboard."
+    "title": "3D MCP Studio",
+    "description": "Combines Tripo Studio generation with a Blender MCP installation and a shared persistent model workspace. The sidebar panel (3D MCP) checks the Tripo account and MCP connection, detects installed Blender versions, installs the MCP for Blender add-on into the selected version, enables it, tests the Blender socket and launches Blender. The workspace directory is shared by Tripo, Blender and other local MCPs; model tools can upload an image and submit a Tripo image-to-model task, or save signed Tripo model URLs into the workspace. Tripo generation spends Tripo credits; tokens and workspace selection stay on this machine."
   }
 }
