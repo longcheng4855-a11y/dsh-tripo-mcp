@@ -1328,10 +1328,14 @@ window.__ModuleLoader__.load({
       var updateInstallingState = React.useState(false);
       var updateInstalling = updateInstallingState[0];
       var setUpdateInstalling = updateInstallingState[1];
+      var updateInstallStaleState = React.useState(false);
+      var updateInstallStale = updateInstallStaleState[0];
+      var setUpdateInstallStale = updateInstallStaleState[1];
       var updateRestartNeededState = React.useState(false);
       var updateRestartNeeded = updateRestartNeededState[0];
       var setUpdateRestartNeeded = updateRestartNeededState[1];
       var updatePollRef = React.useRef(null);
+      var updateFlowRef = React.useRef(null);
 
       var lastLogin = React.useRef(null);
       var autoRestarting = React.useRef(false);
@@ -1354,6 +1358,7 @@ window.__ModuleLoader__.load({
         function () {
           return function () {
             if (updatePollRef.current) clearTimeout(updatePollRef.current);
+            if (updateFlowRef.current) updateFlowRef.current.done = true;
           };
         },
         [],
@@ -1475,6 +1480,31 @@ window.__ModuleLoader__.load({
           setBlenderPathDraft(typeof saved.blenderPath === "string" ? saved.blenderPath : "");
         },
         [data],
+      );
+
+      React.useEffect(
+        function () {
+          var install = data && data.update && data.update.install;
+          if (!install || install.status !== "installing" || updateFlowRef.current) return undefined;
+          var flow = { done: false };
+          updateFlowRef.current = flow;
+          setUpdateInstalling(true);
+          pollUpdate(install.target || "", install.startedAt || Date.now(), flow);
+          return function () {
+            flow.done = true;
+            if (updateFlowRef.current === flow) updateFlowRef.current = null;
+            if (updatePollRef.current) {
+              clearTimeout(updatePollRef.current);
+              updatePollRef.current = null;
+            }
+            setUpdateInstalling(false);
+          };
+        },
+        [
+          data && data.update && data.update.install && data.update.install.status,
+          data && data.update && data.update.install && data.update.install.startedAt,
+          data && data.update && data.update.install && data.update.install.target,
+        ],
       );
 
       React.useEffect(
@@ -1739,41 +1769,85 @@ window.__ModuleLoader__.load({
         checkUpdates();
       }
 
-      function pollUpdate(target, startedAt) {
+      function pollUpdate(target, startedAt, flow) {
         if (updatePollRef.current) {
           clearTimeout(updatePollRef.current);
           updatePollRef.current = null;
         }
         function finish(text, kind) {
+          if (flow.done) return;
+          flow.done = true;
+          if (updateFlowRef.current === flow) updateFlowRef.current = null;
+          updatePollRef.current = null;
           setUpdateInstalling(false);
           setNotice({ kind: kind, text: text });
           status.refresh();
         }
+        function schedule(delay) {
+          if (flow.done) return;
+          updatePollRef.current = setTimeout(tick, delay);
+        }
         function tick() {
+          if (flow.done) return;
           requestJson("/tripo-mcp/status")
             .then(function (data) {
-              if (data && data.package && data.package.version === target) {
-                updatePollRef.current = null;
+              if (flow.done) return;
+              var version = data && data.package ? data.package.version : null;
+              var install = (data && data.update && data.update.install) || {};
+              if (version === target) {
+                setUpdateRestartNeeded(false);
                 finish(t.updateDone, "success");
                 return;
               }
-              if (Date.now() - startedAt > 120_000) {
-                updatePollRef.current = null;
+              if (install.status === "restart-required") {
+                setUpdateRestartNeeded(true);
+                finish(t.updateInstalled, "warn");
+                return;
+              }
+              if (install.status === "installed") {
+                setUpdateRestartNeeded(true);
+                finish(t.updateInstalled, "warn");
+                return;
+              }
+              if (install.status === "failed") {
+                finish(t.updateFailed + (install.error || t.unknown), "error");
+                return;
+              }
+              if (install.status === "overridden") {
+                finish(t.updateOverridden, "warn");
+                return;
+              }
+              if (install.status === "unchanged") {
+                finish(t.updateUnchanged, "warn");
+                return;
+              }
+              if (install.status === "installing") {
+                if (install.startedAt && Date.now() - install.startedAt > 60_000) {
+                  setUpdateInstallStale(true);
+                  finish(t.updateTimeout, "warn");
+                  return;
+                }
+              } else {
+                setUpdateInstallStale(false);
+              }
+              if (Date.now() - startedAt > 60_000) {
+                setUpdateInstallStale(true);
                 finish(t.updateTimeout, "warn");
                 return;
               }
-              updatePollRef.current = setTimeout(tick, 3_000);
+              schedule(2_500);
             })
             .catch(function () {
-              if (Date.now() - startedAt > 120_000) {
-                updatePollRef.current = null;
+              if (flow.done) return;
+              if (Date.now() - startedAt > 60_000) {
+                setUpdateInstallStale(true);
                 finish(t.updateTimeout, "warn");
                 return;
               }
-              updatePollRef.current = setTimeout(tick, 3_000);
+              schedule(2_500);
             });
         }
-        updatePollRef.current = setTimeout(tick, 1_500);
+        schedule(1_200);
       }
 
       function updateErrorDetail(error) {
@@ -1792,20 +1866,38 @@ window.__ModuleLoader__.load({
         }
         setUpdateConfirm(false);
         setUpdateInstalling(true);
+        setUpdateInstallStale(false);
+        setUpdateRestartNeeded(false);
         setNotice({ kind: "success", text: t.updateInstalling + " v" + target + "…" });
         var startedAt = Date.now();
+        var flow = { done: false };
+        updateFlowRef.current = flow;
+        function endFlow() {
+          flow.done = true;
+          if (updateFlowRef.current === flow) updateFlowRef.current = null;
+          if (updatePollRef.current) {
+            clearTimeout(updatePollRef.current);
+            updatePollRef.current = null;
+          }
+        }
+        // Poll from the first second: the install replaces this Host process and
+        // its HTTP response can be lost before the fetch settles.
+        pollUpdate(target, startedAt, flow);
         postJson("/tripo-mcp/update/install", { version: target })
           .then(function (result) {
+            if (flow.done) return;
             var install = (result && result.install) || {};
             var currentVersion =
               result && result.status && result.status.package ? result.status.package.version : null;
             if (install.status === "failed") {
+              endFlow();
               setUpdateInstalling(false);
               setNotice({ kind: "error", text: t.updateFailed + updateErrorDetail({ data: result }) });
               status.refresh();
               return;
             }
             if (install.status === "restart-required" || install.status === "installed") {
+              endFlow();
               setUpdateInstalling(false);
               if (currentVersion === target) {
                 setUpdateRestartNeeded(false);
@@ -1818,23 +1910,26 @@ window.__ModuleLoader__.load({
               return;
             }
             if (install.status === "overridden") {
+              endFlow();
               setUpdateInstalling(false);
               setNotice({ kind: "warn", text: t.updateOverridden });
               status.refresh();
               return;
             }
             if (install.status === "unchanged") {
+              endFlow();
               setUpdateInstalling(false);
               setNotice({ kind: "warn", text: t.updateUnchanged });
               status.refresh();
               return;
             }
-            pollUpdate(target, startedAt);
           })
           .catch(function (error) {
+            if (flow.done) return;
             var data = (error && error.data) || {};
             var info = data.update || {};
             if (error.status === 409) {
+              endFlow();
               setUpdateInstalling(false);
               if (
                 info.install &&
@@ -1856,14 +1951,14 @@ window.__ModuleLoader__.load({
               return;
             }
             if (error.status) {
+              endFlow();
               setUpdateInstalling(false);
               setNotice({ kind: "error", text: t.updateFailed + updateErrorDetail(error) });
               status.refresh();
               return;
             }
-            // The running plugin can be unloaded before it answers the request;
-            // the version poll below still detects a successful replacement.
-            pollUpdate(target, startedAt);
+            // A network/unload error is expected for self-replacement. The poll
+            // started above remains in charge and will report success/restart.
           });
       }
 
@@ -2171,6 +2266,7 @@ window.__ModuleLoader__.load({
       var updateAvailable = updateInfo.available === true && Boolean(updateInfo.latest);
       var updateLatestVersion = updateInfo.latest ? updateInfo.latest.version : "";
       var updateInstallInfo = updateInfo.install || {};
+      var serverUpdateInstalling = updateInstallInfo.status === "installing" && !updateInstallStale;
       var updateNeedsRestart = Boolean(
         updateInstallInfo.status === "restart-required" ||
           updateRestartNeeded ||
@@ -2179,10 +2275,7 @@ window.__ModuleLoader__.load({
             (!data || !data.package || data.package.version !== updateInstallInfo.target)),
       );
       var updateBusy = Boolean(
-        updateInstallInfo.status === "installing" ||
-          updateInstalling ||
-          updateChecking ||
-          updateInfo.checking,
+        serverUpdateInstalling || updateInstalling || updateChecking || updateInfo.checking,
       );
       var blenderDetection = (blenderData && blenderData.detection) || {};
       var blenderVersions = Array.isArray(blenderDetection.versions) ? blenderDetection.versions : [];
@@ -2256,7 +2349,7 @@ window.__ModuleLoader__.load({
             },
             updateNeedsRestart
               ? t.updateRestartShort
-              : updateInstalling || updateInstallInfo.status === "installing"
+              : updateInstalling || serverUpdateInstalling
                 ? t.updateInstalling + "…"
                 : updateChecking || updateInfo.checking
                   ? t.updateChecking

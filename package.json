@@ -1,6 +1,6 @@
 {
   "name": "dsh-tripo-mcp",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "3D MCP Studio for DeepSeek Harness: Tripo Studio generation, Blender MCP install/modeling, a shared persistent model workspace, and a visual status/authorization dashboard.",
   "type": "module",
   "license": "MIT",

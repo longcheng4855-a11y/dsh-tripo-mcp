@@ -51,6 +51,7 @@ const REFRESH_TIMEOUT_MS = 30_000
 const PROBE_TIMEOUT_MS = 30_000
 const STABLE_UPTIME_MS = 60_000
 const MAX_RESTARTS = 5
+const UPDATE_INSTALL_STALE_MS = 60_000
 
 /** Plugin identity plus the package version, read once at activation. */
 function readVersion() {
@@ -136,6 +137,16 @@ function readJsonBody(request, limit = 16_384) {
     })
     request.on('error', () => resolve(undefined))
   })
+}
+
+function withTimeout(promise, timeoutMs, message) {
+  let timer
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs)
+    }),
+  ]).finally(() => clearTimeout(timer))
 }
 
 function sendJson(response, status, payload) {
@@ -292,6 +303,14 @@ export function apply(ctx, config = {}) {
     error: null,
   }
   const projectInstall = (withDiagnostics = false) => {
+    const stale =
+      updateInstall.status === 'installing' &&
+      updateInstall.startedAt > 0 &&
+      Date.now() - updateInstall.startedAt > UPDATE_INSTALL_STALE_MS
+    const status = stale ? 'failed' : updateInstall.status
+    const error = stale
+      ? '更新超时，请重启 Harness / Update timed out; restart Harness'
+      : updateInstall.error
     const result = updateInstall.result
       ? {
           ...updateInstall.result,
@@ -305,7 +324,7 @@ export function apply(ctx, config = {}) {
             : null,
         }
       : null
-    return { ...updateInstall, result }
+    return { ...updateInstall, status, error, result }
   }
 
   const state = {
@@ -1245,7 +1264,11 @@ export function apply(ctx, config = {}) {
       })
       return
     }
-    if (updateInstall.status === 'installing') {
+    const installStale =
+      updateInstall.status === 'installing' &&
+      updateInstall.startedAt > 0 &&
+      Date.now() - updateInstall.startedAt > UPDATE_INSTALL_STALE_MS
+    if (updateInstall.status === 'installing' && !installStale) {
       sendJson(response, 409, {
         ok: false,
         error: '已有更新正在进行 / An update is already running',
@@ -1285,10 +1308,14 @@ export function apply(ctx, config = {}) {
     updateInstall.result = null
     updateInstall.error = null
     try {
-      const result = await manager.installBundle(release.assetUrl, {
-        enabled: true,
-        expected: { name: PACKAGE_NAME, version: release.version },
-      })
+      const result = await withTimeout(
+        manager.installBundle(release.assetUrl, {
+          enabled: true,
+          expected: { name: PACKAGE_NAME, version: release.version },
+        }),
+        90_000,
+        '插件更新安装超时 / Plugin update install timed out',
+      )
       const application = result.application
       const status =
         application === 'restart-required'

@@ -305,4 +305,11 @@ check('panel themes and settings are present', () => {
   assert.match(client, /blenderManual/)
 })
 
+check('update flow has a bounded wait', () => {
+  const client = read('client.js')
+  assert.match(client, /serverUpdateInstalling/)
+  assert.match(client, /Date\.now\(\) - startedAt > 60_000/)
+  assert.match(client, /setUpdateInstallStale/)
+})
+
 console.log(`\n${checks} checks passed`)

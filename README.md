@@ -31,7 +31,7 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.0/dsh-tripo-mcp-1.3.0.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.1/dsh-tripo-mcp-1.3.1.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
@@ -171,6 +171,7 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 | 上游超时 / proxy CONNECT | 如果本机需要代理访问 `tripo3d.ai`，在「网络代理」里填写并保存；不需要时留空。 |
 | 工作区不可写 | 换一个普通用户目录；不要选择磁盘根目录或 Windows 系统目录。 |
 | 检查更新失败 | 确认能访问 GitHub；稍后点「检查更新」重试。检查失败不影响 Tripo/Blender/工作区。 |
+| 更新后按钮仍显示「正在更新」 | v1.3.1 起最多等待 60 秒，然后提示重启或重试；更新安装期间本插件会被替换，HTTP 响应可能丢失。仍卡住时重启 Harness，或直接安装最新 Release。 |
 | 更新后按钮仍显示旧版本 | 刷新页面；如果提示需要重启，完全退出并重开 Harness。 |
 | 面板提示 Host 路由未注册 | 确认插件行已启用，刷新页面或重启 Harness。 |
 
@@ -185,8 +186,8 @@ npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 发布：
 
 ```powershell
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.3.1
+git push origin v1.3.1
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
