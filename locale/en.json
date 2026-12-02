@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tripo 3D MCP",
+    "description": "Connects Tripo Studio's 3D generation and editing tools to the agent and adds a dashboard under the sidebar cube icon (Tripo 3D) for connection checks and one-click re-authorization. Sign in once with “Sign in to Tripo Studio”; the bundle keeps the OAuth token fresh, forwards the MCP server as mcp__tripo__* tools, and embeds the tripo-studio-mcp skill. Tokens stay on this machine; generation and editing consume Tripo credits. Disabling the plugin removes both the tools and the dashboard."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tripo 3D MCP",
+    "description": "把 Tripo Studio 的三维生成与编辑工具接入智能体，并在左侧栏立方体图标（Tripo 3D）下提供可视化面板，用于检查 MCP 状态和一键重新授权。点击「登录 Tripo Studio」登录一次后自动续期 OAuth 令牌，以 mcp__tripo__* 工具提供给模型，同时内置 tripo-studio-mcp 技能。令牌只保存在本机；生成与编辑会消耗 Tripo 积分。停用插件会同时移除工具和面板。"
+  }
+}

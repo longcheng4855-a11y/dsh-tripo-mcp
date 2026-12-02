@@ -1,0 +1,67 @@
+{
+  "name": "dsh-tripo-mcp",
+  "version": "1.0.0",
+  "description": "Tripo Studio 3D MCP for DeepSeek Harness: a visual dashboard for the MCP connection and Tripo sign-in, with one-click re-authorization.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/longcheng4855-a11y/dsh-tripo-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/longcheng4855-a11y/dsh-tripo-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/longcheng4855-a11y/dsh-tripo-mcp/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek-harness-plugin",
+    "tripo",
+    "tripo-studio",
+    "3d",
+    "mcp",
+    "oauth",
+    "dashboard"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "bridge.mjs",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "skill",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/run.mjs",
+    "pack": "npm pack"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

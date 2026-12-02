@@ -1,0 +1,24 @@
+# Tripo Studio 3D MCP: the Host bridge row and the dashboard companion.
+#
+# The bundle starts a loopback bridge that holds the Tripo OAuth token,
+# refreshes it, and forwards the MCP Streamable-HTTP endpoint. The visual
+# dashboard is the sidebar entry "Tripo 3D MCP": it shows the bridge, MCP and
+# account state, and re-runs the OAuth sign-in flow with one click.
+#
+# Optional configuration (override this row in the profile patch layer to set
+# it; every field has a default):
+#
+#   config:
+#     port: 8791                  # loopback port of the local MCP bridge
+#     serverName: tripo           # MCP server name -> mcp__tripo__* tools
+#     proxy: ''                   # HTTP proxy; '' = direct (e.g. http://127.0.0.1:7897)
+#     loginPort: 8765             # OAuth loopback callback port (fixed by the client registration)
+#     tokenDir: 'C:/Users/me/.dsh/tripo-mcp'  # token/settings directory
+#     mcpUrl: 'https://msapi.tripo3d.ai/mcp'
+#     startupTimeoutMs: 45000
+#
+# The proxy can also be set from the dashboard itself (stored in tokenDir),
+# which takes precedence over the value here.
+- insert:
+    - id: tripo-mcp
+      name: dsh-tripo-mcp

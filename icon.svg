@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Tripo 3D MCP">
+  <path d="M18 5 30 12 18 19 6 12 18 5Z" fill="#DCE8FF"/>
+  <path d="M6 12 18 19v12L6 24V12Z" fill="#9DBAF3"/>
+  <path d="M30 12 18 19v12l12-7V12Z" fill="#5B84D6"/>
+  <path d="M18 5 30 12v12L18 31 6 24V12L18 5Z" fill="none" stroke="#2B4E8C" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M6 12l12 7 12-7M18 19v12" fill="none" stroke="#2B4E8C" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,713 @@
+/**
+ * Host half of the Tripo Studio 3D MCP bundle.
+ *
+ * 1. Starts and supervises the loopback bridge in `bridge.mjs`, which holds the
+ *    Tripo OAuth token, refreshes it and forwards the Tripo MCP endpoint.
+ * 2. Registers the managed MCP server (`mcpManager`), so the agent receives the
+ *    `mcp__tripo__*` tools and their schemas.
+ * 3. Serves the same-origin dashboard API under `/tripo-mcp/*`: connection and
+ *    account status, sign-in, token refresh, proxy setting, probe and restart.
+ * 4. Registers the embedded `tripo-studio-mcp` skill when the skills service is
+ *    mounted, so a fresh profile understands the Tripo workflow immediately.
+ */
+import { spawn } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const BRIDGE = path.join(here, 'bridge.mjs')
+const SKILL_DIR = path.join(here, 'skill')
+const SKILL_FILE = path.join(SKILL_DIR, 'SKILL.md')
+const PACKAGE_NAME = 'dsh-tripo-mcp'
+const STATUS_TIMEOUT_MS = 2_500
+const LOGIN_START_TIMEOUT_MS = 10_000
+const REFRESH_TIMEOUT_MS = 30_000
+const PROBE_TIMEOUT_MS = 30_000
+const STABLE_UPTIME_MS = 60_000
+const MAX_RESTARTS = 5
+
+/** Plugin identity plus the package version, read once at activation. */
+function readVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version || '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+}
+
+export const name = 'tripo-mcp'
+export const inject = ['mcpManager']
+export const version = readVersion()
+
+function log(message) {
+  console.log(`[tripo-mcp] ${message}`)
+}
+
+function waitForReady(child, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let pending = ''
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      reject(new Error(`bridge did not become ready within ${timeoutMs} ms`))
+    }, timeoutMs)
+
+    const onData = (buffer) => {
+      pending += buffer.toString()
+      const lines = pending.split(/\r?\n/)
+      pending = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.trim()) continue
+        log(line)
+        if (!settled && line.trim() === 'READY') {
+          settled = true
+          clearTimeout(timer)
+          resolve()
+        }
+      }
+    }
+
+    child.stdout?.on('data', onData)
+    child.stderr?.on('data', (buffer) => {
+      const text = buffer.toString().trim()
+      if (text) log(text)
+    })
+    child.once('error', (error) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.once('exit', (code) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(new Error(`bridge exited with code ${code} before it was ready`))
+    })
+  })
+}
+
+function readJsonBody(request, limit = 16_384) {
+  return new Promise((resolve) => {
+    let size = 0
+    const chunks = []
+    request.on('data', (chunk) => {
+      size += chunk.length
+      if (size > limit) {
+        request.destroy()
+        resolve(undefined)
+        return
+      }
+      chunks.push(chunk)
+    })
+    request.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'))
+      } catch {
+        resolve(undefined)
+      }
+    })
+    request.on('error', () => resolve(undefined))
+  })
+}
+
+function sendJson(response, status, payload) {
+  if (response.writableEnded) return
+  const body = Buffer.from(JSON.stringify(payload), 'utf8')
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': String(body.length),
+  })
+  response.end(body)
+}
+
+function rejectMethod(response, method) {
+  sendJson(response, 405, { ok: false, error: `method not allowed; use ${method}` })
+}
+
+/** Refuse a cross-origin browser request before answering it. */
+function rejected(ctx, request, response) {
+  try {
+    const connection = typeof ctx.get === 'function' ? ctx.get('connection') : undefined
+    if (!connection || typeof connection.requestRejection !== 'function') return false
+    const code = connection.requestRejection(request)
+    if (code === undefined || code === null || code === false) return false
+    response.statusCode = typeof code === 'number' ? code : 403
+    response.end()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** One JSON request to the loopback bridge's control API. */
+function bridgeRequest(port, token, method, pathname, body, timeoutMs = 25_000) {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : Buffer.from(JSON.stringify(body), 'utf8')
+    const request = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: pathname,
+        method,
+        timeout: timeoutMs,
+        headers: {
+          'x-tripo-control': token,
+          ...(payload ? { 'content-type': 'application/json', 'content-length': payload.length } : {}),
+        },
+      },
+      (response) => {
+        const chunks = []
+        response.on('data', (chunk) => chunks.push(chunk))
+        response.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8')
+          let data = null
+          try {
+            data = JSON.parse(text)
+          } catch {
+            data = null
+          }
+          if (response.statusCode >= 400) {
+            const error = new Error(data?.error || `bridge HTTP ${response.statusCode}`)
+            error.status = response.statusCode
+            error.data = data
+            reject(error)
+            return
+          }
+          resolve(data ?? { ok: true })
+        })
+      },
+    )
+    request.once('error', reject)
+    request.once('timeout', () => request.destroy(new Error('bridge control request timed out')))
+    if (payload) request.write(payload)
+    request.end()
+  })
+}
+
+/** Parse the tiny YAML frontmatter this bundle's bundled skill uses. */
+function parseSkillMarkdown(raw) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(raw)
+  if (!match) return null
+  const meta = {}
+  for (const line of match[1].split(/\r?\n/)) {
+    const at = line.indexOf(':')
+    if (at === -1) continue
+    const key = line.slice(0, at).trim()
+    let value = line.slice(at + 1).trim()
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1)
+    }
+    meta[key] = value
+  }
+  return {
+    name: meta.name,
+    description: meta.description,
+    whenToUse: meta.whenToUse,
+    content: match[2].trim(),
+  }
+}
+
+export function apply(ctx, config = {}) {
+  const port = Number.isInteger(config.port) && config.port > 0 ? config.port : 8791
+  const loginPort = Number.isInteger(config.loginPort) && config.loginPort > 0 ? config.loginPort : 8765
+  const serverName = typeof config.serverName === 'string' && config.serverName.trim()
+    ? config.serverName.trim()
+    : 'tripo'
+  const envProxy = (
+    process.env.HTTPS_PROXY ||
+    process.env.https_proxy ||
+    process.env.HTTP_PROXY ||
+    process.env.http_proxy ||
+    ''
+  ).trim()
+  const configuredProxy = typeof config.proxy === 'string' ? config.proxy.trim() : envProxy
+  const tokenDir = config.tokenDir
+    ? path.resolve(String(config.tokenDir))
+    : path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'tripo-mcp')
+  const upstream = typeof config.mcpUrl === 'string' && config.mcpUrl.trim()
+    ? config.mcpUrl.trim()
+    : 'https://msapi.tripo3d.ai/mcp'
+  const startupTimeoutMs = Number.isInteger(config.startupTimeoutMs) && config.startupTimeoutMs > 0
+    ? config.startupTimeoutMs
+    : 45_000
+  const controlToken = crypto.randomBytes(24).toString('hex')
+
+  const state = {
+    child: undefined,
+    bridgeStarting: null,
+    starting: null,
+    disposed: false,
+    unregister: undefined,
+    registeredByUs: false,
+    registrationError: null,
+    lastBridgeError: null,
+    restarts: 0,
+    restartTimer: null,
+    stableTimer: null,
+  }
+
+  const bridgeAlive = () => Boolean(state.child && state.child.exitCode === null && !state.child.killed)
+
+  const scheduleRestart = (error) => {
+    if (state.disposed) return
+    if (state.restartTimer) return
+    state.lastBridgeError = error.message
+    state.restarts += 1
+    if (state.restarts > MAX_RESTARTS) {
+      state.lastBridgeError = `bridge stopped (${error.message}); giving up after ${MAX_RESTARTS} restarts`
+      log(state.lastBridgeError)
+      return
+    }
+    const delay = Math.min(2000 * state.restarts, 15_000)
+    log(`bridge restart ${state.restarts}/${MAX_RESTARTS} in ${delay} ms (${error.message})`)
+    state.restartTimer = setTimeout(() => {
+      state.restartTimer = null
+      if (state.disposed) return
+      spawnBridge()
+        .then(() => {
+          if (ensureRegistered()) {
+            ctx.mcpManager.restart(serverName).catch((restartError) => {
+              log(`MCP restart after bridge restart failed: ${restartError.message}`)
+            })
+          }
+        })
+        .catch((restartError) => {
+          log(`bridge restart failed: ${restartError.message}`)
+        })
+    }, delay)
+    state.restartTimer.unref?.()
+  }
+
+  const spawnBridge = () => {
+    if (state.disposed) return Promise.reject(new Error('plugin is disposed'))
+    if (bridgeAlive()) return Promise.resolve()
+    if (state.restartTimer) {
+      clearTimeout(state.restartTimer)
+      state.restartTimer = null
+    }
+    if (state.bridgeStarting) return state.bridgeStarting
+
+    state.bridgeStarting = (async () => {
+      const child = spawn(process.execPath, [BRIDGE], {
+        cwd: here,
+        windowsHide: true,
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          TRIPO_BRIDGE_PORT: String(port),
+          TRIPO_MCP_URL: upstream,
+          TRIPO_PROXY: configuredProxy,
+          TRIPO_TOKEN_DIR: tokenDir,
+          TRIPO_LOGIN_PORT: String(loginPort),
+          TRIPO_CONTROL_TOKEN: controlToken,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+
+      state.child = child
+      child.once('exit', (code, signal) => {
+        if (state.stableTimer) {
+          clearTimeout(state.stableTimer)
+          state.stableTimer = null
+        }
+        if (state.child !== child) return
+        state.child = undefined
+        if (state.disposed) return
+        const reason = `bridge exited (code ${code}, signal ${signal})`
+        log(reason)
+        scheduleRestart(new Error(reason))
+      })
+
+      try {
+        await waitForReady(child, startupTimeoutMs)
+      } catch (error) {
+        state.lastBridgeError = error.message
+        if (child.exitCode === null && !child.killed) child.kill()
+        throw error
+      }
+
+      if (state.disposed) {
+        child.kill()
+        throw new Error('plugin is disposed')
+      }
+      state.lastBridgeError = null
+      if (state.stableTimer) clearTimeout(state.stableTimer)
+      state.stableTimer = setTimeout(() => {
+        state.restarts = 0
+      }, STABLE_UPTIME_MS)
+      state.stableTimer.unref?.()
+      log(`bridge ready on 127.0.0.1:${port} (pid ${child.pid})`)
+    })().finally(() => {
+      state.bridgeStarting = null
+    })
+
+    return state.bridgeStarting
+  }
+
+  const ensureRegistered = () => {
+    if (state.disposed) return false
+    if (state.registeredByUs) {
+      try {
+        if (ctx.mcpManager.list().some((entry) => entry.name === serverName)) return true
+      } catch {
+        // Fall through and try to register again.
+      }
+      state.registeredByUs = false
+      state.unregister = undefined
+    }
+    try {
+      state.unregister = ctx.mcpManager.register(serverName, {
+        transport: 'streamable-http',
+        url: `http://127.0.0.1:${port}/mcp`,
+        startupTimeoutMs: 30_000,
+      })
+      state.registeredByUs = true
+      state.registrationError = null
+      log(`registered "${serverName}" -> http://127.0.0.1:${port}/mcp`)
+      return true
+    } catch (error) {
+      state.registrationError = error.message
+      log(`failed to register "${serverName}": ${error.message}`)
+      return false
+    }
+  }
+
+  const start = () => {
+    if (state.starting) return state.starting
+    state.starting = (async () => {
+      await spawnBridge()
+      if (state.disposed) return
+      ensureRegistered()
+    })()
+      .catch((error) => {
+        state.lastBridgeError = error.message
+        log(`failed to start: ${error.message}`)
+      })
+      .finally(() => {
+        state.starting = null
+      })
+    return state.starting
+  }
+
+  void start()
+
+  ctx.effect(
+    () => () => {
+      state.disposed = true
+      if (state.restartTimer) {
+        clearTimeout(state.restartTimer)
+        state.restartTimer = null
+      }
+      if (state.stableTimer) {
+        clearTimeout(state.stableTimer)
+        state.stableTimer = null
+      }
+      try {
+        if (typeof state.unregister === 'function') state.unregister()
+      } catch (error) {
+        log(`unregister failed: ${error.message}`)
+      }
+      state.registeredByUs = false
+      if (state.child && !state.child.killed) state.child.kill()
+    },
+    'tripo-mcp: bridge supervision',
+  )
+
+  // ── Dashboard API ────────────────────────────────────────────────────────
+
+  const mcpView = () => {
+    const url = `http://127.0.0.1:${port}/mcp`
+    try {
+      const view = ctx.mcpManager.list().find((entry) => entry.name === serverName)
+      if (!view) {
+        return {
+          name: serverName,
+          url,
+          registered: false,
+          configured: false,
+          status: { state: 'missing' },
+          ...(state.registrationError ? { error: state.registrationError } : {}),
+        }
+      }
+      return {
+        name: view.name,
+        url,
+        registered: true,
+        configured: view.configured,
+        status: view.status,
+        ...(state.registrationError ? { error: state.registrationError } : {}),
+      }
+    } catch (error) {
+      return {
+        name: serverName,
+        url,
+        registered: false,
+        configured: false,
+        status: { state: 'missing' },
+        error: error.message,
+      }
+    }
+  }
+
+  const composeStatus = async () => {
+    const base = {
+      ok: true,
+      service: 'tripo-mcp',
+      package: { name: PACKAGE_NAME, version },
+      config: {
+        port,
+        loginPort,
+        serverName,
+        upstream,
+        tokenDir,
+        proxyPinned: Boolean(config.proxy),
+        proxySeed: configuredProxy || null,
+      },
+      mcp: mcpView(),
+    }
+    try {
+      const data = await bridgeRequest(port, controlToken, 'GET', '/control/status', undefined, STATUS_TIMEOUT_MS)
+      return {
+        ...base,
+        bridge: { online: true, ...data.bridge },
+        auth: data.auth ?? null,
+        login: data.login ?? null,
+      }
+    } catch (error) {
+      return {
+        ...base,
+        bridge: {
+          online: false,
+          error: error.message,
+          port,
+          loginPort,
+          tokenDir,
+          upstream,
+          proxy: null,
+          proxySource: 'unknown',
+        },
+        auth: null,
+        login: null,
+        error: state.lastBridgeError || error.message,
+      }
+    }
+  }
+
+  const handleStatus = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'GET') {
+      rejectMethod(response, 'GET')
+      return
+    }
+    sendJson(response, 200, await composeStatus())
+  }
+
+  const handleLogin = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    try {
+      const data = await bridgeRequest(port, controlToken, 'POST', '/control/login', undefined, LOGIN_START_TIMEOUT_MS)
+      sendJson(response, 200, { ok: true, login: data.login ?? null, status: await composeStatus() })
+    } catch (error) {
+      sendJson(response, 502, {
+        ok: false,
+        error: error.message,
+        login: error.data?.login ?? null,
+        status: await composeStatus(),
+      })
+    }
+  }
+
+  const handleCancelLogin = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    try {
+      await bridgeRequest(port, controlToken, 'POST', '/control/login/cancel', undefined, LOGIN_START_TIMEOUT_MS)
+      sendJson(response, 200, { ok: true, status: await composeStatus() })
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message, status: await composeStatus() })
+    }
+  }
+
+  const handleRefresh = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    try {
+      await bridgeRequest(port, controlToken, 'POST', '/control/refresh', undefined, REFRESH_TIMEOUT_MS)
+      sendJson(response, 200, { ok: true, status: await composeStatus() })
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message, status: await composeStatus() })
+    }
+  }
+
+  const handleLogout = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    try {
+      await bridgeRequest(port, controlToken, 'POST', '/control/logout', undefined, REFRESH_TIMEOUT_MS)
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message, status: await composeStatus() })
+      return
+    }
+    let restart = 'ok'
+    let restartError
+    try {
+      if (ensureRegistered()) await ctx.mcpManager.restart(serverName)
+    } catch (error) {
+      restart = 'failed'
+      restartError = error.message
+    }
+    sendJson(response, 200, {
+      ok: true,
+      restart,
+      ...(restartError ? { restartError } : {}),
+      status: await composeStatus(),
+    })
+  }
+
+  const handleSettings = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    const body = await readJsonBody(request)
+    if (!body || typeof body.proxy !== 'string') {
+      sendJson(response, 400, { ok: false, error: '请求体缺少 proxy 字段' })
+      return
+    }
+    let saved
+    try {
+      saved = await bridgeRequest(port, controlToken, 'POST', '/control/settings', { proxy: body.proxy }, 10_000)
+    } catch (error) {
+      sendJson(response, 400, { ok: false, error: error.message })
+      return
+    }
+    let restart = 'ok'
+    let restartError
+    try {
+      if (ensureRegistered()) await ctx.mcpManager.restart(serverName)
+    } catch (error) {
+      restart = 'failed'
+      restartError = error.message
+    }
+    sendJson(response, 200, {
+      ok: true,
+      saved: saved.status ?? null,
+      restart,
+      ...(restartError ? { restartError } : {}),
+      status: await composeStatus(),
+    })
+  }
+
+  const handleProbe = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    try {
+      const probe = await ctx.mcpManager.probe(serverName, { timeoutMs: PROBE_TIMEOUT_MS })
+      sendJson(response, 200, { ok: true, probe, status: await composeStatus() })
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message, status: await composeStatus() })
+    }
+  }
+
+  const handleRestart = async (webCtx, request, response) => {
+    if (rejected(webCtx, request, response)) return
+    if (request.method !== 'POST') {
+      rejectMethod(response, 'POST')
+      return
+    }
+    state.restarts = 0
+    try {
+      await spawnBridge()
+      if (!ensureRegistered()) {
+        throw new Error(state.registrationError || `MCP server "${serverName}" is not registered`)
+      }
+      await ctx.mcpManager.restart(serverName)
+      sendJson(response, 200, { ok: true, status: await composeStatus() })
+    } catch (error) {
+      sendJson(response, 502, { ok: false, error: error.message, status: await composeStatus() })
+    }
+  }
+
+  ctx.inject(['webServer'], (webCtx) => {
+    const server = webCtx.webServer
+    if (!server || typeof server.register !== 'function') return
+    const routes = [
+      ['/tripo-mcp/status', handleStatus],
+      ['/tripo-mcp/login', handleLogin],
+      ['/tripo-mcp/login/cancel', handleCancelLogin],
+      ['/tripo-mcp/refresh', handleRefresh],
+      ['/tripo-mcp/logout', handleLogout],
+      ['/tripo-mcp/settings', handleSettings],
+      ['/tripo-mcp/probe', handleProbe],
+      ['/tripo-mcp/restart', handleRestart],
+    ]
+    webCtx.effect(() => {
+      const disposers = routes.map(([routePath, handler]) =>
+        server.register({
+          kind: 'exact',
+          path: routePath,
+          handler: (request, response) => handler(webCtx, request, response),
+        }),
+      )
+      return () => {
+        for (const dispose of disposers) {
+          if (typeof dispose === 'function') dispose()
+        }
+      }
+    }, 'tripo-mcp: dashboard routes')
+  })
+
+  // ── Embedded skill ───────────────────────────────────────────────────────
+
+  ctx.inject(['skills'], (skillCtx) => {
+    try {
+      const skill = parseSkillMarkdown(fs.readFileSync(SKILL_FILE, 'utf8'))
+      if (!skill?.name || !skill.description) {
+        log('bundled skill has no name or description; skipped')
+        return
+      }
+      skillCtx.effect(
+        () =>
+          skillCtx.skills.register({
+            name: skill.name,
+            description: skill.description,
+            ...(skill.whenToUse ? { whenToUse: skill.whenToUse } : {}),
+            content: skill.content,
+            source: 'bundled',
+            provider: 'tripo-mcp',
+            resourceBase: { kind: 'directory', path: SKILL_DIR },
+          }),
+        'tripo-mcp: embedded skill',
+      )
+    } catch (error) {
+      log(`embedded skill unavailable: ${error.message}`)
+    }
+  })
+}
