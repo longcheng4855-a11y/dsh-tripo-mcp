@@ -9,9 +9,19 @@ Use connected tool descriptions and input schemas as the contract. Preserve requ
 Resolve every bundled read to an absolute file_path using the installed
 SKILL.md directory; never send a working-directory-relative reference path:
 
+For `tripo_text_to_model`, a short noun phrase such as "a train" is not a
+sufficient prompt. Expand a user concept into a structured prompt that names the
+single subject, silhouette, major parts and spatial relations, materials, style
+and view, plus a negative prompt for merged/abstract/low-detail results. Keep
+literal prompt text verbatim only when the user explicitly supplied it and asked
+to preserve it. Use HD/detailed settings for mechanical or hard-surface subjects;
+do not default a train, vehicle, mech or building to Smart Mesh. See the
+text-to-model quality reference before the first text generation in a project.
+
 | Work | Reference |
 | --- | --- |
 | Modeling, P1/P2 aliases, images and view mapping | [Generation](references/generation.md) |
+| Text-to-model prompt structure, part isolation and detail settings | [Text-to-model quality](references/text-to-model-quality.md) |
 | Materials, geometry, parts, rigging and motion | [Processing](references/model-processing.md) |
 | Upload, import, export and downloads | [Delivery](references/delivery.md) |
 | Pending tasks, errors, recovery and cancellation | [Recovery](references/recovery.md) |

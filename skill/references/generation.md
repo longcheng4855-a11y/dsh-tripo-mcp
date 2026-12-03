@@ -10,6 +10,11 @@
 
 For single-image tools use exactly one of the supported image ID and upload-key fields. A view label, task ID, local path, or URL cannot substitute for either.
 
+For text-to-model, read [text-to-model quality](text-to-model-quality.md) before
+the first call. A short prompt such as "a train" produces a fused, low-detail
+blob; expand the concept into parts, spatial relations, materials and a negative
+prompt, and use HD/detailed settings for hard-surface subjects.
+
 Product aliases use Smart Mesh P1 for Nexus v1 and P2 for Nexus v2.
 When the connected schema advertises them, map P1 to
 `Nexus-v1.0-20260214` and P2 to `Nexus-v2.0-20260801`, with

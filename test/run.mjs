@@ -156,9 +156,16 @@ check('embedded skill and references exist', () => {
     'generation.md',
     'model-processing.md',
     'recovery.md',
+    'text-to-model-quality.md',
   ]) {
     assert.ok(exists(`skill/references/${reference}`), `missing skill reference ${reference}`)
   }
+})
+
+check('text-to-model quality guidance is present', () => {
+  assert.match(read('index.js'), /Text-to-model quality/)
+  assert.match(read('skill/SKILL.md'), /short noun phrase/)
+  assert.match(read('skill/references/text-to-model-quality.md'), /A bare prompt/)
 })
 
 check('JavaScript files parse', () => {

@@ -32,7 +32,7 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.3.2/dsh-tripo-mcp-1.3.2.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.4.0/dsh-tripo-mcp-1.4.0.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
@@ -108,6 +108,34 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 
 `tripo_generate_from_image` 会消耗 Tripo 积分，只应在用户明确要求生成时调用。`tripo_upload_image` 只上传，不生成、不计费。
 
+## 文生模型质量
+
+“一辆列车”这种短句不足以让 Tripo 生成可读的机械结构，容易得到糊成一团、轮子和车身融合的结果。插件从 v1.4.0 起在系统提示和内置技能里强制要求：文生模型必须先构造**严谨、分部件、带空间关系**的提示词，而不是把用户的一句话原样提交。
+
+建议提示词包含：
+
+1. **单一主体和数量**：一辆列车、一辆车、一栋建筑；不要混入地面、背景、其他物体。
+2. **轮廓和比例**：长宽高、车头位置、车鼻形状、车轮数量、车顶设备。
+3. **主要部件及连接关系**：车身、驾驶室、挡风玻璃、车灯、车门、侧窗、车顶受电弓/通风、两个转向架、八个轮子、悬挂、车钩、面板接缝；要求“部件独立但连成一个整体”。
+4. **材质和配色**：金属车身、玻璃、黑色底盘、红色/白色涂装、粗糙度。
+5. **风格和视角**：写实工业设计、四分之三视角、纯色背景、无地面。
+6. **负面提示词**：blurry、merged、fused、abstract、low detail、distorted、duplicate wheels、missing windows、background、ground、people、text。
+
+对于列车、车辆、机甲、建筑等硬表面物体，推荐：
+
+- `family: hd`
+- 当前 HD `model_version`（例如 v3.5-20261108）
+- `texture: true`、`pbr: true`
+- `texture_quality: detailed`
+- `geometry_quality: detailed`
+- `face_limit` 约 1,000,000–2,000,000
+- `quad: false`、`generate_parts: false`
+- **不要默认用 `smart_mesh`**；它适合低模/游戏资产，机械细节容易糊
+
+列车提示词和完整调用示例见 [text-to-model-quality.md](skill/references/text-to-model-quality.md)。高细节设置可能消耗更多积分；如果用户对成本敏感，智能体应先说明。若用户明确要求“原样使用这段提示词”，则保留原文；否则把短概念扩写成详细提示词，并在回复里简述关键结构。
+
+复杂机械优先使用 image-to-model 或多视图；纯文本无法可靠推断隐藏结构。
+
 ## 配置
 
 默认值适用于大多数环境。需要时在 profile 的 `cordis.patch.yml` 里覆盖 `tripo-mcp` 行（`config` 是整体替换，请写全需要的字段）：
@@ -171,6 +199,7 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 | 测试连接失败 | 打开 Blender → 3D 视图侧栏 → MCP for Blender → Start MCP Server；确认 9876 未被占用。 |
 | Blender 启动后没有端口 | 首次启动可能被 GPU/设置向导拦住；完成向导后手动 Start MCP Server。虚拟机可能因 OpenGL 不支持而无法启动 Blender GUI。 |
 | Tripo 401 / refresh 失效 | 面板「重新授权」；或先「退出登录」再登录。 |
+| 文生模型糊成一团 | 不要只发“一辆列车”；用文生模型质量章节的结构化提示词，硬表面用 HD + detailed + 高 face_limit，并加负面提示。复杂物体优先提供参考图。 |
 | 上游超时 / proxy CONNECT | 如果本机需要代理访问 `tripo3d.ai`，在「网络代理」里填写并保存；不需要时留空。 |
 | 工作区不可写 | 换一个普通用户目录；不要选择磁盘根目录或 Windows 系统目录。 |
 | 检查更新失败 | 确认能访问 GitHub；稍后点「检查更新」重试。检查失败不影响 Tripo/Blender/工作区。 |
@@ -189,8 +218,8 @@ npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 发布：
 
 ```powershell
-git tag v1.3.2
-git push origin v1.3.2
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
