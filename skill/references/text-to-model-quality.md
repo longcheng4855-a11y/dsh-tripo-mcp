@@ -76,12 +76,16 @@ Suggested call shape (use the live schema; omit unsupported fields):
   "pbr": true,
   "texture_quality": "detailed",
   "geometry_quality": "detailed",
-  "face_limit": 1000000,
   "quad": false,
   "generate_parts": false,
   "idempotency_key": "<stable key>"
 }
 ```
+
+Omit `face_limit` to use the chosen HD version's detailed default (HD v3.5
+detailed defaults to 5,000,000). If you set it explicitly, use the high end of
+that version's schema range; never use a 5k Smart Mesh budget for a detailed
+mechanical object.
 
 Do not use `smart_mesh` for a detailed train, vehicle, mech, building or other
 hard-surface object unless the user explicitly wants a low-poly/game-ready asset.

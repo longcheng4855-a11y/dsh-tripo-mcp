@@ -32,7 +32,7 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.4.0/dsh-tripo-mcp-1.4.0.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.4.1/dsh-tripo-mcp-1.4.1.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
@@ -128,7 +128,7 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 - `texture: true`、`pbr: true`
 - `texture_quality: detailed`
 - `geometry_quality: detailed`
-- `face_limit` 约 1,000,000–2,000,000
+- `face_limit`：**省略**以使用当前 HD 版本的 detailed 默认值（HD v3.5 detailed 默认 5,000,000）；如需显式指定，使用该版本 schema 的高值。不要手动设成低模预算。
 - `quad: false`、`generate_parts: false`
 - **不要默认用 `smart_mesh`**；它适合低模/游戏资产，机械细节容易糊
 
@@ -218,8 +218,8 @@ npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 发布：
 
 ```powershell
-git tag v1.4.0
-git push origin v1.4.0
+git tag v1.4.1
+git push origin v1.4.1
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。
