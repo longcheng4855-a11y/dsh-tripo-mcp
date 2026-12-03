@@ -157,6 +157,7 @@ check('embedded skill and references exist', () => {
     'model-processing.md',
     'recovery.md',
     'text-to-model-quality.md',
+    'asset-reference-quality.md',
   ]) {
     assert.ok(exists(`skill/references/${reference}`), `missing skill reference ${reference}`)
   }
@@ -164,8 +165,10 @@ check('embedded skill and references exist', () => {
 
 check('text-to-model quality guidance is present', () => {
   assert.match(read('index.js'), /Text-to-model quality/)
+  assert.match(read('index.js'), /Reference-image quality/)
   assert.match(read('skill/SKILL.md'), /short noun phrase/)
   assert.match(read('skill/references/text-to-model-quality.md'), /A bare prompt/)
+  assert.match(read('skill/references/asset-reference-quality.md'), /orthographic/i)
 })
 
 check('JavaScript files parse', () => {

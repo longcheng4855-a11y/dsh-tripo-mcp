@@ -18,10 +18,17 @@ to preserve it. Use HD/detailed settings for mechanical or hard-surface subjects
 do not default a train, vehicle, mech or building to Smart Mesh. See the
 text-to-model quality reference before the first text generation in a project.
 
+For image-to-model or multiview, prefer a clean matte orthographic reference with
+a sharp terminator, edge contrast and no depth-of-field/SSS/rim-light spill. The
+asset reference quality reference includes four-view turnarounds and component
+extraction. Crop a turnaround into separate views for multiview; pass only one
+clean view to image-to-model.
+
 | Work | Reference |
 | --- | --- |
 | Modeling, P1/P2 aliases, images and view mapping | [Generation](references/generation.md) |
 | Text-to-model prompt structure, part isolation and detail settings | [Text-to-model quality](references/text-to-model-quality.md) |
+| Reference image quality, orthographic turnarounds and component extraction | [Asset reference quality](references/asset-reference-quality.md) |
 | Materials, geometry, parts, rigging and motion | [Processing](references/model-processing.md) |
 | Upload, import, export and downloads | [Delivery](references/delivery.md) |
 | Pending tasks, errors, recovery and cancellation | [Recovery](references/recovery.md) |

@@ -8,6 +8,7 @@
 - **设置**：面板主题（粉色 / 白色 / 黑色 / 跟随系统）和首选模型下载格式（GLB/FBX/OBJ/STL/USDZ/3MF）
 - **内置 Blender 运行时**：Windows x64 包内自带 `uv.exe`/`uvx.exe` 和 Blender MCP add-on，安装 add-on 不再依赖网络或单独下载 uv
 - **版本更新**：每次启动 Harness 检查 GitHub 最新 Release；有新版本时在面板显示角标，确认后原地更新
+- **参考图质量**：正交四视图、明暗交界/边缘对比、硬表面和角色部件拆分等图生模规则，来自游戏美术提示词库
 
 > A DeepSeek Harness bundle that combines Tripo Studio generation, Blender MCP
 > installation and modeling, and a persistent workspace shared by local MCPs.
@@ -32,7 +33,7 @@
 在 Harness 的**插件管理器 → 添加插件**里粘贴发布包地址：
 
 ```text
-https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.4.1/dsh-tripo-mcp-1.4.1.tgz
+https://github.com/longcheng4855-a11y/dsh-tripo-mcp/releases/download/v1.5.0/dsh-tripo-mcp-1.5.0.tgz
 ```
 
 安装后刷新页面；如果面板提示 Host 路由未注册，重启 Harness。插件没有 npm 运行时依赖，不需要手动跑 `npm install`。
@@ -136,6 +137,21 @@ Tripo MCP 本身支持图片上传和 image-to-model。插件额外提供两个�
 
 复杂机械优先使用 image-to-model 或多视图；纯文本无法可靠推断隐藏结构。
 
+## 参考图与多视图
+
+从用户提供的《AI提示词（游戏美术向）》中提取了与 3D 重建直接相关的部分，融合进内置技能 [asset-reference-quality.md](skill/references/asset-reference-quality.md)。
+
+核心原则：
+
+- Image-to-3D 依赖**明暗交界线、边缘对比度和 Lambertian 漫反射**；参考图不要用景深虚化、SSS、半透明边缘、强轮廓光溢出的图。
+- 主体要完整、轮廓清晰、纯色背景、无地面/道具/文字；材质尽量亚光不透明。
+- 正交四视图：正面 0°、右侧 90°、背面 180°、左侧 270°，严格正交、无透视、四视图同比例同基线；角色用 21:9，汽车/列车等长物体用 9:16。
+- 硬表面（列车/车辆/机甲/武器）严格保留参考图分件和比例，不新增零件；用真实 PBR 材质和克制的工业微观细节。
+- 复杂角色/道具拆分头发、上衣、裤子、鞋子、手部、配件分别图生模，再在 Blender 拼装；不要把整张四视图拼图直接传给单图 image-to-model。
+- 多视图时把四视图裁成单独的正面/右/后/左图片，再交给 `tripo_multiview_to_model`。
+
+四视图、硬表面、角色中性姿态和部件提取的完整模板在技能参考文件中。原始文档以图片生成为主，作者 Bilibili：https://space.bilibili.com/265616968 。
+
 ## 配置
 
 默认值适用于大多数环境。需要时在 profile 的 `cordis.patch.yml` 里覆盖 `tripo-mcp` 行（`config` 是整体替换，请写全需要的字段）：
@@ -218,8 +234,8 @@ npm pack        # 生成 dsh-tripo-mcp-<version>.tgz
 发布：
 
 ```powershell
-git tag v1.4.1
-git push origin v1.4.1
+git tag v1.5.0
+git push origin v1.5.0
 ```
 
 `.github/workflows/release.yml` 会在 `v*` 标签推送时运行测试、打包并上传 tgz 到对应 GitHub Release。

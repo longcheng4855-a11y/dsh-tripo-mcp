@@ -103,5 +103,9 @@ enable it just to get a textured train.
   cost-sensitive; do not claim an exact charge from the prompt alone.
 - Prefer image-to-model or multiview when the user can provide a clean front/side
   reference; text-only generation cannot infer hidden mechanical structure.
+- For image-to-model references, use the orthographic and matte-shading rules in
+  [Asset reference quality](asset-reference-quality.md). A reference sheet must
+  be cropped into separate views for multiview; pass only one clean view to
+  image-to-model.
 - For the finished model, save with `tripo_download_model` so the preferred
   download format is applied.
